@@ -28,6 +28,30 @@ MONEY = {
     "it": "Passenger Pop è gratuito. Contiene pubblicità e acquisti in-app facoltativi: pacchetti di monete, bundle, un Pacchetto iniziale unico e Rimuovi pubblicità.",
 }
 
+# "What's New" for 1.0.2, every locale.
+WHATS_NEW = {
+    "en-US": "Coin amounts are easier to read. Small fixes and polish.",
+    "tr": "Jeton miktarları artık daha kolay okunuyor. Küçük düzeltmeler ve iyileştirmeler.",
+    "de-DE": "Münzbeträge sind jetzt leichter zu lesen. Kleine Korrekturen und Feinschliff.",
+    "fr-FR": "Les montants de pièces sont plus lisibles. Petites corrections et finitions.",
+    "es-ES": "Las cantidades de monedas ahora se leen mejor. Pequeñas correcciones y mejoras.",
+    "es-MX": "Las cantidades de monedas ahora se leen mejor. Pequeñas correcciones y mejoras.",
+    "pt-BR": "Os valores de moedas ficaram mais fáceis de ler. Pequenas correções e melhorias.",
+    "it": "Gli importi delle monete ora sono più leggibili. Piccole correzioni e rifiniture.",
+    "nl-NL": "Muntbedragen zijn beter leesbaar. Kleine verbeteringen en oplossingen.",
+    "ja": "コインの数が読みやすくなりました。細かな修正と改善を行いました。",
+    "ko": "코인 수가 더 읽기 쉬워졌어요. 작은 수정과 개선이 포함되어 있어요.",
+    "id": "Jumlah koin kini lebih mudah dibaca. Perbaikan kecil dan penyempurnaan.",
+    "th": "อ่านจำนวนเหรียญได้ง่ายขึ้น พร้อมการแก้ไขและปรับปรุงเล็กน้อย",
+    "vi": "Số xu giờ dễ đọc hơn. Một số sửa lỗi và cải thiện nhỏ.",
+    "ru": "Количество монет теперь легче читать. Небольшие исправления и улучшения.",
+    "uk": "Кількість монет тепер легше читати. Невеликі виправлення та покращення.",
+    "ar-SA": "أصبحت أعداد العملات أسهل في القراءة. إصلاحات وتحسينات صغيرة.",
+    "en-GB": "Coin amounts are easier to read. Small fixes and polish.",
+    "en-CA": "Coin amounts are easier to read. Small fixes and polish.",
+    "en-AU": "Coin amounts are easier to read. Small fixes and polish.",
+}
+
 T = {
     "es-MX": dict(
         name="Passenger Pop: Juego de trenes",
@@ -308,6 +332,13 @@ def main():
 
     for loc, v in T.items():
         locales[loc] = {k: v[k] for k in ("name", "subtitle", "promotionalText", "keywords", "description")}
+    for loc, text in WHATS_NEW.items():
+        if len(text) > 4000:
+            raise SystemExit(loc + " whatsNew too long")
+        locales[loc]["whatsNew"] = text
+    missing = set(locales) - set(WHATS_NEW)
+    if missing:
+        raise SystemExit("no whatsNew for " + ", ".join(sorted(missing)))
 
     listing["_note"] = listing["_note"].split(" Store-only locales:")[0] + (
         " Store-only locales: es-MX, nl-NL, ja, ko, id, th, vi, ru, uk, ar-SA, en-GB, en-CA, en-AU are store pages"
