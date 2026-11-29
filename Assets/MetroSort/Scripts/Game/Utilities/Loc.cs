@@ -62,8 +62,7 @@ namespace MetroSort.Game
                 Language = saved;
                 return;
             }
-            string spoken;
-            Language = DeviceLanguages.TryGetValue(Application.systemLanguage, out spoken) ? spoken : English;
+            Language = DeviceLanguage(Application.systemLanguage);
         }
 
         private static Dictionary<string, Dictionary<string, string>> _tables;
@@ -95,6 +94,25 @@ namespace MetroSort.Game
         public static string F(string englishFormat, params object[] args)
         {
             return string.Format(T(englishFormat), args);
+        }
+
+        /// <summary>A whole number grouped the way the current language writes it: 2,350 / 2.350 / 2 350.</summary>
+        public static string Number(long value)
+        {
+            string text = value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+            switch (Language)
+            {
+                case English: return text;
+                case French: return text.Replace(',', '\u00A0'); // French groups with a no-break space
+                default: return text.Replace(',', '.');
+            }
+        }
+
+        /// <summary>The language the game opens in on a device set to this language, when nothing was picked.</summary>
+        public static string DeviceLanguage(SystemLanguage device)
+        {
+            string spoken;
+            return DeviceLanguages.TryGetValue(device, out spoken) ? spoken : English;
         }
 
         /// <summary>

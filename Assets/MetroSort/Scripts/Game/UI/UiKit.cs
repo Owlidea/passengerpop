@@ -426,9 +426,9 @@ namespace MetroSort.Game
 
         private void Update()
         {
-            if (Screen.width == _width && Screen.height == _height) return;
-            _width = Screen.width;
-            _height = Screen.height;
+            if (ScreenShape.Width == _width && ScreenShape.Height == _height) return;
+            _width = ScreenShape.Width;
+            _height = ScreenShape.Height;
             if (_scaler == null) _scaler = GetComponent<CanvasScaler>();
             if (_scaler != null) _scaler.matchWidthOrHeight = _width <= _height ? 0f : 1f;
         }
@@ -506,6 +506,32 @@ namespace MetroSort.Game
         }
     }
 
+    /// <summary>
+    /// The screen the UI lays itself out for. Normally the real screen; store captures render off screen at a phone's
+    /// size (for example 1320 x 2868 with the Dynamic Island and home indicator insets) and set Override for that.
+    /// </summary>
+    public static class ScreenShape
+    {
+        /// <summary>Pixel size to lay out for instead of the real screen; null uses the real screen.</summary>
+        public static Vector2Int? Override;
+
+        /// <summary>With Override: the unsafe pixels at the top and the bottom (x = top, y = bottom).</summary>
+        public static Vector2Int OverrideInsets;
+
+        public static int Width { get { return Override.HasValue ? Override.Value.x : Screen.width; } }
+        public static int Height { get { return Override.HasValue ? Override.Value.y : Screen.height; } }
+
+        public static Rect SafeArea
+        {
+            get
+            {
+                if (!Override.HasValue) return Screen.safeArea;
+                Vector2Int size = Override.Value;
+                return new Rect(0f, OverrideInsets.y, size.x, size.y - OverrideInsets.x - OverrideInsets.y);
+            }
+        }
+    }
+
     /// <summary>Keeps a full-screen rect inside the device safe area (notches, home indicator).</summary>
     public sealed class SafeArea : MonoBehaviour
     {
@@ -513,12 +539,13 @@ namespace MetroSort.Game
 
         private void Update()
         {
-            Rect safe = Screen.safeArea;
-            if (safe == _applied || Screen.width <= 0 || Screen.height <= 0) return;
+            Rect safe = ScreenShape.SafeArea;
+            int w = ScreenShape.Width, h = ScreenShape.Height;
+            if (safe == _applied || w <= 0 || h <= 0) return;
             _applied = safe;
             var rt = (RectTransform)transform;
-            rt.anchorMin = new Vector2(safe.xMin / Screen.width, safe.yMin / Screen.height);
-            rt.anchorMax = new Vector2(safe.xMax / Screen.width, safe.yMax / Screen.height);
+            rt.anchorMin = new Vector2(safe.xMin / w, safe.yMin / h);
+            rt.anchorMax = new Vector2(safe.xMax / w, safe.yMax / h);
             rt.offsetMin = rt.offsetMax = Vector2.zero;
         }
     }

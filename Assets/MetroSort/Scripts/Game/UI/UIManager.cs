@@ -775,7 +775,7 @@ namespace MetroSort.Game
                 b = (RectTransform)box.transform;
                 b.anchoredPosition = new Vector2(0f, 160f);
             }
-            Text amount = UiPremium.Heading(dim.transform, "+" + coins, 120, UiPremium.Gold, new Color(0.45f, 0.20f, 0.0f, 1f));
+            Text amount = UiPremium.Heading(dim.transform, "+" + Loc.Number(coins), 120, UiPremium.Gold, new Color(0.45f, 0.20f, 0.0f, 1f));
             UiKit.Place(amount.rectTransform, 0.5f, 0.5f, 0f, -250f, 800f, 150f);
             amount.rectTransform.pivot = new Vector2(0.5f, 0.5f);
             amount.color = new Color(1f, 1f, 1f, 0f);
@@ -910,7 +910,7 @@ namespace MetroSort.Game
                         int share = landed == flyers ? coins - given : coins / flyers;
                         given += share;
                         _coinDisplay += share;
-                        if (counter != null) counter.text = _coinDisplay.ToString();
+                        if (counter != null) counter.text = Loc.Number(_coinDisplay);
                         if (counterPill != null) counterPill.localScale = Vector3.one * 1.15f;
                         _app.Audio.Play(Sfx.CoinTick);
                         continue;
@@ -1291,7 +1291,7 @@ namespace MetroSort.Game
                 _shopBoosterCounts[i] = UiKit.MakeText(badge.transform, "", 32, Color.white);
                 UiKit.Stretch(_shopBoosterCounts[i].rectTransform, 0f, 4f, 0f, 0f);
                 UiKit.Emboss(_shopBoosterCounts[i], new Color(0.45f, 0.04f, 0.04f, 0.9f));
-                _shopBoosterButtons[i] = UiPremium.PriceButton(card.transform, s.Boosters.Cost(type).ToString(), UiPremium.Green, () =>
+                _shopBoosterButtons[i] = UiPremium.PriceButton(card.transform, Loc.Number(s.Boosters.Cost(type)), UiPremium.Green, () =>
                 {
                     if (s.Boosters.Buy(type)) _app.Audio.Play(Sfx.Coins);
                     else { _app.Audio.Play(Sfx.Invalid); Toast("Not enough coins"); }
@@ -1365,7 +1365,7 @@ namespace MetroSort.Game
             Text title = UiPremium.Heading(card, p.Title, 42, Color.white, UiPremium.DeepBlue);
             UiKit.Place(title.rectTransform, 0.5f, 1f, 150f, -34f, 560f, 56f);
             UiKit.AddIcon(card, "coin", 92f, 0.5f, 0.5f, 6f, 20f);
-            Text amount = UiPremium.Heading(card, "+" + p.Coins, 96, UiPremium.Gold, new Color(0.48f, 0.24f, 0.02f, 1f));
+            Text amount = UiPremium.Heading(card, "+" + Loc.Number(p.Coins), 96, UiPremium.Gold, new Color(0.48f, 0.24f, 0.02f, 1f));
             UiKit.Place(amount.rectTransform, 0.5f, 0.5f, 222f, 20f, 330f, 110f);
             amount.alignment = TextAnchor.MiddleLeft;
             Button buy = UiPremium.PriceButton(card, p.PriceLabel, UiPremium.Green, () => BuyProduct(p), 330f, 110f, false);
@@ -1405,7 +1405,7 @@ namespace MetroSort.Game
             UiKit.Place(art.rectTransform, 0.5f, 0.5f, 0f, 68f, 140f, 130f);
             art.gameObject.AddComponent<Bob>().Height = 4f;
             UiPremium.Flag(card.transform, p.Title, UiPremium.Blue, 0.5f, 1f, 0f, 26f, w - 70f);
-            Text amount = UiPremium.Heading(card.transform, "+" + p.Coins, 58, UiPremium.Gold, new Color(0.48f, 0.24f, 0.02f, 1f));
+            Text amount = UiPremium.Heading(card.transform, "+" + Loc.Number(p.Coins), 58, UiPremium.Gold, new Color(0.48f, 0.24f, 0.02f, 1f));
             UiKit.Place(amount.rectTransform, 0.5f, 0f, 0f, 108f, w, 62f);
             Button buy = UiPremium.PriceButton(card.transform, p.PriceLabel, UiPremium.Green, () => BuyProduct(p), w - 60f, 92f, false);
             UiKit.Place((RectTransform)buy.transform, 0.5f, 0f, 0f, 16f, w - 60f, 92f);
@@ -1419,7 +1419,7 @@ namespace MetroSort.Game
             Image art = UiKit.AddIcon(card.transform, UiKit.Art("video_coins") != null ? "video_coins" : "gift", 140f, 0.5f, 0.5f, 0f, 68f);
             art.gameObject.AddComponent<Bob>().Height = 4f;
             UiPremium.Flag(card.transform, "FREE", UiPremium.Green, 0.5f, 1f, 0f, 26f, w - 70f);
-            Text amount = UiPremium.Heading(card.transform, "+" + _app.Services.Config.RewardedAdCoins, 58, UiPremium.Gold, new Color(0.48f, 0.24f, 0.02f, 1f));
+            Text amount = UiPremium.Heading(card.transform, "+" + Loc.Number(_app.Services.Config.RewardedAdCoins), 58, UiPremium.Gold, new Color(0.48f, 0.24f, 0.02f, 1f));
             UiKit.Place(amount.rectTransform, 0.5f, 0f, 0f, 108f, w, 62f);
             Button watch = Btn(card.transform, "Watch", UiPremium.Orange, WatchAdForCoins, w - 60f, 92f, 44);
             UiKit.Place((RectTransform)watch.transform, 0.5f, 0f, 0f, 16f, w - 60f, 92f);
@@ -1439,7 +1439,7 @@ namespace MetroSort.Game
             UiKit.Place(title.rectTransform, 0f, 1f, 226f, -18f, 380f, 52f);
             UiKit.OneLine(title, 38, 22);
             UiKit.AddIcon(card.transform, "coin", 64f, 0.5f, 0.5f, -208f, 12f);
-            Text amount = UiPremium.Heading(card.transform, "+" + p.Coins, 62, UiPremium.Gold, new Color(0.48f, 0.24f, 0.02f, 1f));
+            Text amount = UiPremium.Heading(card.transform, "+" + Loc.Number(p.Coins), 62, UiPremium.Gold, new Color(0.48f, 0.24f, 0.02f, 1f));
             UiKit.Place(amount.rectTransform, 0.5f, 0.5f, -14f, 12f, 320f, 72f);
             amount.alignment = TextAnchor.MiddleLeft;
             BundleStrip(card.transform, p, -206f, -66f, 62f, 80f);
@@ -1522,7 +1522,7 @@ namespace MetroSort.Game
             UiKit.Place(title.rectTransform, 0.5f, 0.5f, 165f, 86f, 520f, 56f);
             UiKit.OneLine(title, 46, 26);
             UiKit.AddIcon(card, "coin", 76f, 0.5f, 0.5f, 12f, 20f);
-            Text amount = UiPremium.Heading(card, "+" + p.Coins, 78, UiPremium.Gold, new Color(0.48f, 0.24f, 0.02f, 1f));
+            Text amount = UiPremium.Heading(card, "+" + Loc.Number(p.Coins), 78, UiPremium.Gold, new Color(0.48f, 0.24f, 0.02f, 1f));
             UiKit.Place(amount.rectTransform, 0.5f, 0.5f, 216f, 20f, 320f, 90f);
             amount.alignment = TextAnchor.MiddleLeft;
             BundleStrip(card, p, -46f, -54f, 66f, 84f);
@@ -1572,7 +1572,7 @@ namespace MetroSort.Game
             art.gameObject.AddComponent<Bob>().Height = 8f;
             UiPremium.Flag(body, "ONE-TIME OFFER", UiPremium.Red, 0.5f, 1f, 0f, -24f, 420f);
             UiKit.AddIcon(body, "coin", 100f, 0.5f, 1f, -150f, -452f);
-            Text amount = UiPremium.Heading(body, "+" + p.Coins, 110, UiPremium.Gold, new Color(0.48f, 0.24f, 0.02f, 1f));
+            Text amount = UiPremium.Heading(body, "+" + Loc.Number(p.Coins), 110, UiPremium.Gold, new Color(0.48f, 0.24f, 0.02f, 1f));
             UiKit.Place(amount.rectTransform, 0.5f, 1f, 90f, -410f, 380f, 120f);
             amount.alignment = TextAnchor.MiddleLeft;
             RectTransform strip = UiKit.Place(UiKit.MakeRect("Contents", body), 0.5f, 1f, 0f, -560f, 640f, 120f);
@@ -1793,7 +1793,7 @@ namespace MetroSort.Game
             _winHome = UiPremium.MakeRoundButton(actions, UiPremium.Round, UiPremium.Blue, () => { _app.Audio.Play(Sfx.Click); _app.GoToMenu(); }, 122f);
             _winHome.name = "Button_Home";
             UiPremium.House(_winHome.transform, 76f, HomeDoor);
-            _winAdButton = Btn(actions, "+" + _app.Services.Config.RewardedAdCoins, UiPremium.Orange, () =>
+            _winAdButton = Btn(actions, "+" + Loc.Number(_app.Services.Config.RewardedAdCoins), UiPremium.Orange, () =>
             {
                 _winAdButton.gameObject.SetActive(false);
                 LayoutWinActions();
@@ -2112,7 +2112,7 @@ namespace MetroSort.Game
             if (hinting && !_hadHint) MascotPop("idea");
             _hadHint = hinting;
             GameServices s = _app.Services;
-            string coins = (_coinDisplay >= 0 ? _coinDisplay : s.Economy.Coins).ToString();
+            string coins = Loc.Number(_coinDisplay >= 0 ? _coinDisplay : s.Economy.Coins);
             _menuCoins.text = coins;
             _hudCoins.text = coins;
             _shopCoins.text = coins;
@@ -2144,7 +2144,7 @@ namespace MetroSort.Game
                 _boosterBadges[i].text = count > 0 ? count.ToString() : "+";
                 _boosterBadgeDots[i].color = count > 0 ? BadgeRed : BadgeGreen;
                 _boosterPriceRows[i].SetActive(count <= 0);
-                _boosterPrices[i].text = s.Boosters.Cost(type).ToString();
+                _boosterPrices[i].text = Loc.Number(s.Boosters.Cost(type));
                 _shopBoosterCounts[i].text = count.ToString();
             }
             UiKit.LabelOf(_removeAdsButton).text = s.Store.AdsRemoved ? Loc.T("Done") : StoreCatalog.Find(StoreCatalog.RemoveAds).PriceLabel;
@@ -2184,7 +2184,7 @@ namespace MetroSort.Game
             bool canContinue = game.Board.LoseReason == LoseReason.Deadlock && game.Board.CanAddExtraPlatform;
             bool canWatch = canContinue && s.AdsCoordinator.IsRewardedReady;
             _loseOffers.gameObject.SetActive(canContinue);
-            _losePrice.text = platformCount > 0 ? "x" + platformCount : s.Boosters.Cost(BoosterType.ExtraPlatform).ToString();
+            _losePrice.text = platformCount > 0 ? "x" + platformCount : Loc.Number(s.Boosters.Cost(BoosterType.ExtraPlatform));
             _losePriceCoin.SetActive(platformCount <= 0);
             UiKit.Stretch(_losePrice.rectTransform, platformCount > 0 ? 14f : 58f, 2f, 14f, 2f);
             _loseAd.gameObject.SetActive(canWatch);
@@ -3030,14 +3030,14 @@ namespace MetroSort.Game
             int granted = _app.Services.Economy.ClaimDaily(EconomyManager.TodayNumber(DateTime.UtcNow));
             if (granted <= 0) return;
             _app.Services.Analytics.Track(AnalyticsEvents.DailyGiftClaimed, new Dictionary<string, object> { { "coins", granted } });
-            RevealReward("gift", Loc.F("Daily gift: +{0} coins", granted), granted);
+            RevealReward("gift", Loc.F("Daily gift: +{0} coins", Loc.Number(granted)), granted);
         }
 
         private void WatchAdForCoins()
         {
             _app.Services.AdsCoordinator.RequestRewardedCoins(ok =>
             {
-                if (ok) RevealReward("gift", Loc.F("+{0} coins", _app.Services.Config.RewardedAdCoins), _app.Services.Config.RewardedAdCoins);
+                if (ok) RevealReward("gift", Loc.F("+{0} coins", Loc.Number(_app.Services.Config.RewardedAdCoins)), _app.Services.Config.RewardedAdCoins);
                 else Toast("No ad available right now");
             });
         }
@@ -3064,7 +3064,7 @@ namespace MetroSort.Game
 
         private void ShowWin(LevelResult result)
         {
-            _winCoins.text = "+" + result.CoinsAwarded;
+            _winCoins.text = "+" + Loc.Number(result.CoinsAwarded);
             // The chip fits the amount; the turning coin sits just left of it.
             float textW = _winCoins.preferredWidth;
             _winChip.rectTransform.sizeDelta = new Vector2(Mathf.Clamp(textW + 170f, 260f, 700f), 90f);
@@ -3101,7 +3101,7 @@ namespace MetroSort.Game
                 _chestStars[i].color = on ? Color.white : new Color(1f, 1f, 1f, 0.45f);
                 _chestStars[i].rectTransform.localScale = Vector3.one;
             }
-            _chestPrize.text = "+" + _app.Services.Config.StarChestCoins;
+            _chestPrize.text = "+" + Loc.Number(_app.Services.Config.StarChestCoins);
             _chestNote.text = stars >= size ? Loc.T("Ready to open!") : Loc.F("{0} more stars to open", size - stars);
             _chestIdle.Ready = stars >= size;
             _chestIdle.enabled = true;
