@@ -8,6 +8,7 @@ using MetroSort.Levels;
 using MetroSort.Persistence;
 using MetroSort.Purchases;
 using MetroSort.Puzzle;
+using MetroSort.Utilities;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -39,15 +40,17 @@ namespace MetroSort.Game
         private GameObject _losePriceCoin;
         private Text _loseUndoBadge;
         private Image _loseUndoDot;
-        private RectTransform _loseRetry, _loseOffers;
+        private RectTransform _loseRetry, _loseOffers, _loseActions;
+        private GameObject _loseLifeTag, _loseLifeNote;
+        private Image _losePanel;
+        private const float LosePanelTop = 560f;
         // Pause card (separate from settings): level, progress, resume / restart / menu and quick sound toggles.
         private GameObject _pause;
         private Text _pauseLevel, _pauseProgress;
         private Button _pauseMusic, _pauseSound;
         private float _musicBeforeMute = 0.6f, _soundBeforeMute = 0.9f;
-        private Slider _musicSlider, _soundSlider;
-        private Button _resumeButton, _restartButton, _quitButton, _restoreButton, _privacyButton, _creditsButton;
-        private GameObject _linksRow, _credits, _languages;
+        private Button _resumeButton, _restartButton, _quitButton, _restoreButton, _privacyButton;
+        private GameObject _linksRow, _languages;
         private readonly Button[] _boosterButtons = new Button[4];
         private readonly Text[] _boosterBadges = new Text[4];
         private readonly Text[] _boosterPrices = new Text[4];
@@ -65,8 +68,6 @@ namespace MetroSort.Game
         }
         private readonly Button[] _shopBoosterButtons = new Button[4];
         private readonly Text[] _shopBoosterCounts = new Text[4];
-        private ToggleSwitch _assistSwitch, _motionSwitch, _fastSwitch;
-        private Text _languageLabel;
         private GameObject _settingsGameRow;
         private RectTransform _hudFill, _hudTrack;
         private float _hudFillTarget = 40f;
@@ -87,8 +88,7 @@ namespace MetroSort.Game
         private readonly FlipBook[] _winStarSpins = new FlipBook[3];
         // Star chest row on the win card (see ProgressionManager.CompleteLevel).
         private RectTransform _chestIcon;
-        private Image[] _chestStars;
-        private Text _chestNote, _chestPrize;
+        private Text _chestPrize;
         private ChestIdle _chestIdle;
         private Image _winChip;
         private Button _winHome, _playButton;
@@ -100,6 +100,9 @@ namespace MetroSort.Game
         private RectTransform _levelsGrid;
         private Text _levelsPageLabel, _levelsBannerName;
         private Image _levelsBanner;
+        private AspectRatioFitter _levelsBannerFit;
+        private ScrollRect _levelsScroll;
+        private Button _levelsPlay;
         private Button _levelsPrev, _levelsNext;
         private int _levelsPage;
         private const int LevelsPerPage = Chapters.Size;
@@ -129,7 +132,6 @@ namespace MetroSort.Game
             BuildPointer(canvas.transform);
             BuildSettings();
             BuildLanguages();
-            BuildCredits();
             BuildPause();
             BuildShop();
             BuildLevels();
@@ -285,32 +287,43 @@ namespace MetroSort.Game
             UiKit.Place((RectTransform)play.transform, 0.5f, 0f, 0f, 330f, 640f, 190f);
             _playButton = play;
 
-            Button levels = Btn(menu, "Levels", Palette.UiPrimary, OpenLevels, 300f, 130f);
-            UiKit.Place((RectTransform)levels.transform, 0.5f, 0f, -330f, 150f, 300f, 130f);
-            Button shop = Btn(menu, "Shop", Palette.UiPrimary, OpenShop, 300f, 130f);
-            UiKit.Place((RectTransform)shop.transform, 0.5f, 0f, 0f, 150f, 300f, 130f);
-            _dailyButton = Btn(menu, "Daily Gift", new Color(0.96f, 0.62f, 0.20f), OnDaily, 300f, 130f);
-            UiKit.Place((RectTransform)_dailyButton.transform, 0.5f, 0f, 330f, 150f, 300f, 130f);
-            // The studio's other games: a quiet pill under the three buttons, shown once there is a game to offer.
-            _moreGamesButton = Btn(menu, "Our Games", new Color(0.10f, 0.18f, 0.42f), OpenMoreGames, 520f, 88f, 36);
-            UiKit.Place((RectTransform)_moreGamesButton.transform, 0.5f, 0f, 0f, 40f, 520f, 88f);
-            _moreGamesIcon = UiKit.MakeImage(_moreGamesButton.transform, "GameIcon", null, Color.white);
-            _moreGamesIcon.preserveAspect = true;
-            UiKit.Place(_moreGamesIcon.rectTransform, 0f, 0.5f, 18f, 4f, 62f, 62f);
-            UiKit.Stretch(UiKit.LabelOf(_moreGamesButton).rectTransform, 92f, 12f, 24f, 6f);
+            // The bottom bar: one navy, gold-rimmed panel with four slots, a big icon and a short label in each.
+            Sprite barArt = UiKit.Art("menu_bar");
+            const float BarW = 1000f;
+            float barH = barArt != null ? BarW * barArt.rect.height / barArt.rect.width : 190f;
+            Image bar = UiKit.MakeImage(menu, "MenuBar", barArt != null ? barArt : UiKit.Rounded, barArt != null ? Color.white : new Color(0.06f, 0.14f, 0.40f));
+            bar.preserveAspect = barArt != null;
+            UiKit.Place(bar.rectTransform, 0.5f, 0f, 0f, 24f, BarW, barH);
+            float[] slotX = { 0.166f, 0.389f, 0.611f, 0.834f };
+            Button shop = MenuSlot(bar.rectTransform, slotX[0], barH, "menu_icon_shop", "shop", "Shop", OpenShop);
+            Button levels = MenuSlot(bar.rectTransform, slotX[1], barH, "menu_icon_levels", "levels", "Levels", OpenLevels);
+            _dailyButton = MenuSlot(bar.rectTransform, slotX[2], barH, "menu_icon_gift", "gift", "Daily Gift", OnDaily);
+            _dailyBadge = UiKit.MakeImage(_dailyButton.transform, "Badge", UiKit.Circle, BadgeRed);
+            UiKit.Place(_dailyBadge.rectTransform, 1f, 1f, -22f, -14f, 50f, 50f);
+            Text bang = UiPremium.Heading(_dailyBadge.transform, "!", 34, Color.white, new Color(0.35f, 0.02f, 0.04f, 0.95f));
+            UiKit.Stretch(bang.rectTransform, 0f, 3f, 0f, 0f);
+            // The studio's other games, in the last slot, shown once there is a game to offer; the games themselves
+            // appear only in the panel it opens.
+            _moreGamesButton = MenuSlot(bar.rectTransform, slotX[3], barH, "menu_icon_games", "play", "Our Games", OpenMoreGames);
             _moreGamesButton.gameObject.SetActive(false);
-            Button[] small = { levels, shop, _dailyButton };
-            string[] smallIcons = { "levels", "shop", "gift" };
-            for (int i = 0; i < small.Length; i++)
-            {
-                // Dedicated menu artwork (Resources/Art/menu_*) wins over the shared icon when it has been supplied.
-                string menuArt = "menu_" + (i == 2 ? "daily" : smallIcons[i]);
-                UiKit.AddIcon(small[i].transform, UiKit.Art(menuArt) != null ? menuArt : smallIcons[i], 104f, 0f, 0.5f, 62f, 6f);
-                Text label = UiKit.LabelOf(small[i]);
-                UiKit.Stretch(label.rectTransform, 112f, 16f, 14f, 6f);
-                // Two-word labels wrap here; keep them small enough that both lines stay inside the button.
-                label.resizeTextMaxSize = 36;
-            }
+        }
+
+        /// <summary>One slot of the menu bar: a pressable area over the slot with its icon and a short label.</summary>
+        private Button MenuSlot(RectTransform bar, float fx, float barH, string art, string fallback, string label, UnityEngine.Events.UnityAction onClick)
+        {
+            Image hit = UiKit.MakeImage(bar, "Slot_" + label, null, new Color(1f, 1f, 1f, 0f), true);
+            UiKit.Place(hit.rectTransform, 0f, 0.5f, bar.sizeDelta.x * fx, 0f, 220f, barH * 0.92f);
+            hit.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            Button b = hit.gameObject.AddComponent<Button>();
+            b.targetGraphic = hit;
+            b.onClick.AddListener(() => { _app.Audio.Play(Sfx.Click); onClick(); });
+            hit.gameObject.AddComponent<PressScale>();
+            Image icon = UiKit.AddIcon(hit.transform, UiKit.Art(art) != null ? art : fallback, barH * 0.66f, 0.5f, 0.5f, 0f, barH * 0.13f);
+            icon.raycastTarget = false;
+            Text t = UiPremium.Heading(hit.transform, label, 30, Color.white, new Color(0.02f, 0.06f, 0.20f, 0.95f));
+            UiKit.Place(t.rectTransform, 0.5f, 0f, 0f, barH * 0.06f, 210f, 44f);
+            UiKit.OneLine(t, 30, 18);
+            return b;
         }
 
         /// <summary>
@@ -723,6 +736,7 @@ namespace MetroSort.Game
 
         private Text VisibleCoinCounter()
         {
+            if (_win != null && _win.activeSelf) return _winBank;
             if (_shop != null && _shop.activeSelf) return _shopCoins;
             if (_menu != null && _menu.activeSelf) return _menuCoins;
             return _hudCoins;
@@ -949,45 +963,92 @@ namespace MetroSort.Game
         private void BuildSettings()
         {
             RectTransform body;
-            _settings = UiPremium.Modal(_root, "Settings", "Settings", 940f, 1300f, () => { _app.Audio.Play(Sfx.Click); CloseSettings(); }, out body);
+            _settings = UiPremium.Modal(_root, "Settings", "Settings", 940f, 1180f, () => { _app.Audio.Play(Sfx.Click); CloseSettings(); }, out body);
             SaveData data = _app.Services.Save.Data;
-            float y = -10f;
-            _musicSlider = SliderRow(body, "Music", data.MusicVolume, v => { data.MusicVolume = v; _app.Audio.MusicVolume = v; }, ref y);
-            _soundSlider = SliderRow(body, "Sound", data.SfxVolume, v => { data.SfxVolume = v; _app.Audio.SfxVolume = v; }, ref y);
-            _assistSwitch = SwitchRow(body, "Assisted taps", () => { data.AssistedMode = !data.AssistedMode; ApplySettings(); }, ref y);
-            _motionSwitch = SwitchRow(body, "Reduced motion", () => { data.ReducedMotion = !data.ReducedMotion; ApplySettings(); }, ref y);
-            _fastSwitch = SwitchRow(body, "Fast trains", () => { data.FastTrains = !data.FastTrains; ApplySettings(); }, ref y);
 
-            // Language: the row's button names the current language and opens the list of them all.
-            Image lang = UiPremium.MakeTile(body, "LanguageRow", 0.5f, 1f, 0f, y, 872f, 118f);
-            float langLeft = RowIconFor(lang.transform, "Language");
-            Text langLabel = UiKit.MakeText(lang.transform, "Language", 42, UiPremium.Ink, TextAnchor.MiddleLeft);
-            UiKit.Stretch(langLabel.rectTransform, langLeft, 10f, 300f, 4f);
-            Button langButton = Btn(lang.transform, "", UiPremium.Blue, OpenLanguages, 230f, 88f, 36);
-            UiKit.Place((RectTransform)langButton.transform, 1f, 0.5f, -28f, 4f, 230f, 88f);
-            _languageLabel = UiKit.LabelOf(langButton);
-            y -= 136f;
+            // Language: every language as its own button, the current one in green (no second list to open).
+            Text langHead = UiPremium.Heading(body, "Language", 42, Color.white, UiPremium.DeepBlue);
+            UiKit.Place(langHead.rectTransform, 0f, 1f, 24f, -6f, 600f, 56f);
+            langHead.alignment = TextAnchor.MiddleLeft;
+            string[] languages = Loc.Languages;
+            const float LangW = 270f, LangH = 86f;
+            for (int i = 0; i < languages.Length; i++)
+            {
+                string language = languages[i];
+                bool current = language == Loc.Language;
+                int row = i / 3, col = i % 3;
+                int inRow = Mathf.Min(3, languages.Length - row * 3);
+                float x = (col - (inRow - 1) * 0.5f) * (LangW + 18f);
+                Button b = Btn(body, "", current ? UiPremium.Green : UiPremium.Blue, () => PickLanguage(language), LangW, LangH, 34);
+                UiKit.Place((RectTransform)b.transform, 0.5f, 1f, x, -76f - row * (LangH + 16f), LangW, LangH);
+                // Set after creation: labels made through UiKit are translated, a language's own name must not be.
+                UiKit.LabelOf(b).text = Loc.NativeName(language);
+            }
+            float y = -76f - ((languages.Length + 2) / 3) * (LangH + 16f) - 20f;
 
-            // In a level: resume, restart and leave. On the menu: restore purchases.
-            RectTransform game = UiKit.Place(UiKit.MakeRect("GameButtons", body), 0.5f, 1f, 0f, y - 10f, 872f, 260f);
+            // Big round toggles, as in the studio's other games: sound, music, vibration (Android) and assisted taps.
+            var toggles = new List<KeyValuePair<string, Action>>
+            {
+                new KeyValuePair<string, Action>("Sound", () => { data.SfxVolume = data.SfxVolume > 0.01f ? 0f : 0.9f; _app.Audio.SfxVolume = data.SfxVolume; }),
+                new KeyValuePair<string, Action>("Music", () => { data.MusicVolume = data.MusicVolume > 0.01f ? 0f : 0.6f; _app.Audio.MusicVolume = data.MusicVolume; }),
+            };
+#if UNITY_ANDROID
+            toggles.Add(new KeyValuePair<string, Action>("Vibration", () => { data.Vibration = !data.Vibration; if (data.Vibration) Haptics.Tap(); }));
+#endif
+            toggles.Add(new KeyValuePair<string, Action>("Assisted taps", () => { data.AssistedMode = !data.AssistedMode; }));
+            _settingToggles.Clear();
+            float step = 872f / toggles.Count;
+            for (int i = 0; i < toggles.Count; i++)
+            {
+                string label = toggles[i].Key;
+                Action flip = toggles[i].Value;
+                float x = -436f + step * (i + 0.5f);
+                Button round = UiPremium.MakeRoundButton(body, UiPremium.Round, UiPremium.Gold, () =>
+                {
+                    _app.Audio.Play(Sfx.Click);
+                    flip();
+                    ApplySettings();
+                }, 150f);
+                UiKit.Place((RectTransform)round.transform, 0.5f, 1f, x, y, 150f, 150f);
+                string icon = label == "Sound" ? "icon_sound" : label == "Music" ? "icon_music" : label == "Vibration" ? "icon_vibration" : "icon_tap";
+                if (UiKit.Art(icon) == null) icon = label == "Vibration" ? "icon_motion" : icon;
+                UiKit.AddIcon(round.transform, icon, 104f, 0.5f, 0.5f, 0f, 4f);
+                Text name = UiPremium.Heading(body, label, 34, Color.white, UiPremium.DeepBlue);
+                UiKit.Place(name.rectTransform, 0.5f, 1f, x, y - 158f, step - 8f, 46f);
+                UiKit.OneLine(name, 34, 20);
+                Text state = UiPremium.Heading(body, "", 30, UiPremium.Green, new Color(0.02f, 0.20f, 0.02f, 0.9f));
+                UiKit.Place(state.rectTransform, 0.5f, 1f, x, y - 202f, step - 8f, 40f);
+                _settingToggles.Add(new SettingToggle { Key = label, Round = round, State = state });
+            }
+            y -= 270f;
+
+            // In a level the pause card carries resume, restart and leave; this row stays hidden.
+            RectTransform game = UiKit.Place(UiKit.MakeRect("GameButtons", body), 0.5f, 1f, 0f, y, 872f, 10f);
             _settingsGameRow = game.gameObject;
             _resumeButton = Btn(game, "Resume", UiPremium.Green, CloseSettings, 600f, 130f, 56);
-            UiKit.Place((RectTransform)_resumeButton.transform, 0.5f, 1f, 0f, 0f, 600f, 130f);
             _restartButton = Btn(game, "Restart Level", UiPremium.Orange, () => { _settings.SetActive(false); LeaveLevel(RestartChecked); }, 420f, 110f, 40);
-            UiKit.Place((RectTransform)_restartButton.transform, 0f, 0f, 0f, 0f, 420f, 110f);
             _quitButton = Btn(game, "Back to Menu", UiPremium.Red, () => { _settings.SetActive(false); LeaveLevel(_app.GoToMenu); }, 420f, 110f, 40);
-            UiKit.Place((RectTransform)_quitButton.transform, 1f, 0f, 0f, 0f, 420f, 110f);
-            _restoreButton = Btn(body, "Restore Purchases", UiPremium.Blue, () => _app.Services.Store.Restore(ok => Toast(ok ? "Purchases restored" : "Nothing to restore")), 620f, 110f, 40);
-            UiKit.Place((RectTransform)_restoreButton.transform, 0.5f, 1f, 0f, y - 40f, 620f, 110f);
 
-            // Under it: the privacy policy (or, where the law asks for it, the ad consent choices) and the credits.
-            RectTransform links = UiKit.Place(UiKit.MakeRect("Links", body), 0.5f, 1f, 0f, y - 176f, 860f, 100f);
+            // On the menu: restore purchases and the privacy policy (or, where the law asks, the ad consent choices).
+            _restoreButton = Btn(body, "Restore Purchases", UiPremium.Blue, () => _app.Services.Store.Restore(ok => Toast(ok ? "Purchases restored" : "Nothing to restore")), 620f, 100f, 38);
+            UiKit.Place((RectTransform)_restoreButton.transform, 0.5f, 1f, 0f, y - 10f, 620f, 100f);
+            RectTransform links = UiKit.Place(UiKit.MakeRect("Links", body), 0.5f, 1f, 0f, y - 126f, 860f, 100f);
             _linksRow = links.gameObject;
-            _privacyButton = Btn(links, "Privacy", UiPremium.DeepBlue, OpenPrivacy, 415f, 100f, 38);
-            UiKit.Place((RectTransform)_privacyButton.transform, 0f, 0.5f, 0f, 0f, 415f, 100f);
-            _creditsButton = Btn(links, "Credits", UiPremium.DeepBlue, () => _credits.SetActive(true), 415f, 100f, 38);
-            UiKit.Place((RectTransform)_creditsButton.transform, 1f, 0.5f, 0f, 0f, 415f, 100f);
+            _privacyButton = Btn(links, "Privacy", UiPremium.DeepBlue, OpenPrivacy, 620f, 100f, 38);
+            UiKit.Place((RectTransform)_privacyButton.transform, 0.5f, 0.5f, 0f, 0f, 620f, 100f);
+            _settingsMenuHeight = 118f + 34f - (y - 126f - 100f) + 40f;
+            _settingsGameHeight = 118f + 34f - y + 30f;
         }
+
+        private sealed class SettingToggle
+        {
+            public string Key;
+            public Button Round;
+            public Text State;
+        }
+
+        private readonly List<SettingToggle> _settingToggles = new List<SettingToggle>();
+        private float _settingsMenuHeight = 1180f, _settingsGameHeight = 900f;
 
         /// <summary>The studio's privacy page for the current language; empty when none is configured.</summary>
         private string PrivacyPage
@@ -1065,50 +1126,6 @@ namespace MetroSort.Game
             _app.ChangeLanguage(language);
         }
 
-        // ------------------------------------------------------------------ credits
-
-        private void BuildCredits()
-        {
-            RectTransform body;
-            // As wide as the settings panel it opens over, so that panel's close button does not peek out beside this one.
-            _credits = UiPremium.Modal(_root, "Credits", "Credits", 940f, 1300f, () => { _app.Audio.Play(Sfx.Click); _credits.SetActive(false); }, out body);
-            Image sheet = UiPremium.MakeTile(body, "Sheet", 0.5f, 0.5f, 0f, 0f, 820f, 1120f);
-            UiKit.Stretch(sheet.rectTransform, 4f, 6f, 4f, 4f);
-            Text text = UiKit.MakeText(sheet.transform, "", 30, UiPremium.Ink, TextAnchor.MiddleCenter, FontStyle.Normal);
-            UiKit.Stretch(text.rectTransform, 28f, 24f, 28f, 24f);
-            text.lineSpacing = 0.9f;
-            text.supportRichText = true;
-            text.text = CreditsText();
-        }
-
-        /// <summary>
-        /// Who made what. Every sound is either the game's own (synthesised or made for it) or Kenney's CC0 set, which
-        /// needs no credit but gets one; the CC BY train recordings were dropped on 2026-11-21, so nothing here is a
-        /// licence requirement except the font and SDK lines (their full texts travel in Resources/Fonts and
-        /// Resources/Legal). Add a line before shipping any CC BY asset.
-        /// </summary>
-        private static string CreditsText()
-        {
-            const string heading = "<size=36><color=#B23A2B>{0}</color></size>";
-            var lines = new[]
-            {
-                "<size=50><color=#1D3F86>" + Application.productName + "</color></size>",
-                Loc.T("A StagFunny game"),
-                "",
-                string.Format(heading, Loc.T("Sound effects")),
-                "Kenney (kenney.nl), CC0",
-                "",
-                string.Format(heading, Loc.T("Font")),
-                "Baloo 2, The Baloo 2 Project Authors",
-                "SIL Open Font License 1.1",
-                "",
-                string.Format(heading, Loc.T("Software")),
-                "Google Mobile Ads Unity plugin, Apache 2.0",
-                "RevenueCat Purchases SDK, MIT",
-                Loc.T("Made with Unity"),
-            };
-            return string.Join("\n", lines);
-        }
 
         // Settings rows: label on the left, behind its icon when the artwork is there.
         private static readonly Dictionary<string, string> SettingIcons = new Dictionary<string, string>
@@ -1639,173 +1656,213 @@ namespace MetroSort.Game
 
         private void BuildLevels()
         {
-            RectTransform body;
-            _levels = UiPremium.Modal(_root, "Levels", "Levels", 1000f, 1600f, () => { _app.Audio.Play(Sfx.Click); _levels.SetActive(false); }, out body);
-            // The line's station painting, with its name on a dark band, and round arrows to change line.
-            Image frame = UiKit.MakeImage(body, "Banner", UiKit.Rounded, Color.white);
-            UiKit.Place(frame.rectTransform, 0.5f, 1f, 0f, -6f, 932f, 300f);
-            frame.pixelsPerUnitMultiplier = 0.6f;
-            frame.gameObject.AddComponent<Mask>().showMaskGraphic = false;
-            _levelsBanner = UiKit.MakeImage(frame.transform, "Picture", UiKit.Art("chapter_0"), Color.white);
+            // A full-screen map rather than a popup: the line's station painting fills the screen, its twenty stations
+            // wind up it on a track, the conductor waits at the station the player is on, and a big Play button
+            // starts it. Each line is one map; the arrows change line.
+            Image back = UiKit.MakeImage(_root, "Levels", null, new Color(0f, 0f, 0f, 0f), true);
+            UiKit.Stretch(back.rectTransform);
+            _levels = back.gameObject;
+            // The painting runs on past the safe area, under the notch and the home bar.
+            Image bleed = UiKit.MakeImage(back.transform, "Bleed", null, new Color(0.05f, 0.10f, 0.24f, 1f));
+            UiKit.Stretch(bleed.rectTransform, -400f, -400f, -400f, -400f);
+            _levelsBanner = UiKit.MakeImage(bleed.transform, "Picture", UiKit.Art("chapter_0"), Color.white);
             UiKit.Stretch(_levelsBanner.rectTransform);
-            Image band = UiKit.MakeImage(frame.transform, "NameBand", null, new Color(0.03f, 0.08f, 0.22f, 0.62f));
-            UiKit.Place(band.rectTransform, 0.5f, 0f, 0f, 0f, 932f, 90f);
-            _levelsBannerName = UiPremium.Heading(band.transform, "", 52, Color.white, new Color(0.02f, 0.05f, 0.16f, 0.95f));
-            UiKit.Stretch(_levelsBannerName.rectTransform, 20f, 6f, 20f, 0f);
-            _levelsPrev = UiPremium.MakeRoundButton(body, UiPremium.Round, UiPremium.Blue, () => { _app.Audio.Play(Sfx.Click); ShowLevelsPage(_levelsPage - 1); }, 110f);
-            UiKit.Place((RectTransform)_levelsPrev.transform, 0f, 1f, -18f, -100f, 110f, 110f);
+            _levelsBannerFit = _levelsBanner.gameObject.AddComponent<AspectRatioFitter>();
+            _levelsBannerFit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+            // Soft shade so the stations read on any painting, darker at the bars.
+            Image shade = UiKit.MakeImage(bleed.transform, "Shade", null, new Color(0.02f, 0.06f, 0.18f, 0.30f));
+            UiKit.Stretch(shade.rectTransform);
+
+            // The stations scroll between the two bars.
+            RectTransform viewport = UiKit.Stretch(UiKit.MakeRect("Viewport", back.transform), 0f, 330f, 0f, 250f);
+            Image catcher = viewport.gameObject.AddComponent<Image>();
+            catcher.color = new Color(0f, 0f, 0f, 0f);
+            viewport.gameObject.AddComponent<RectMask2D>();
+            _levelsGrid = UiKit.MakeRect("Map", viewport);
+            _levelsGrid.anchorMin = new Vector2(0f, 0f);
+            _levelsGrid.anchorMax = new Vector2(1f, 0f);
+            _levelsGrid.pivot = new Vector2(0.5f, 0f);
+            _levelsGrid.anchoredPosition = Vector2.zero;
+            _levelsScroll = viewport.gameObject.AddComponent<ScrollRect>();
+            _levelsScroll.content = _levelsGrid;
+            _levelsScroll.viewport = viewport;
+            _levelsScroll.horizontal = false;
+            _levelsScroll.movementType = ScrollRect.MovementType.Elastic;
+            _levelsScroll.scrollSensitivity = 30f;
+
+            // Top bar: close, the line's name on the ribbon, and the coins.
+            Image topBar = UiKit.MakeImage(back.transform, "TopBar", null, new Color(0.03f, 0.07f, 0.20f, 0.55f));
+            UiKit.Place(topBar.rectTransform, 0.5f, 1f, 0f, 400f, 1600f, 650f);
+            Button close = UiPremium.MakeRoundButton(back.transform, UiPremium.Close, Color.white, () => { _app.Audio.Play(Sfx.Click); _levels.SetActive(false); }, 112f);
+            UiKit.Place((RectTransform)close.transform, 1f, 1f, -36f, -60f, 112f, 112f);
+            Image ribbon = UiPremium.Ribbon(back.transform, "", 700f, 0f, -48f);
+            ribbon.rectTransform.anchoredPosition = new Vector2(0f, -110f);
+            _levelsBannerName = ribbon.GetComponentInChildren<Text>();
+            UiKit.OneLine(_levelsBannerName, 60, 28);
+
+            // Bottom bar: line arrows round the page label, and the big Play button for the current level.
+            Image bottomBar = UiKit.MakeImage(back.transform, "BottomBar", null, new Color(0.03f, 0.07f, 0.20f, 0.55f));
+            UiKit.Place(bottomBar.rectTransform, 0.5f, 0f, 0f, -400f, 1600f, 730f);
+            _levelsPlay = Btn(back.transform, "", Palette.UiGreen, () =>
+            {
+                _app.Audio.Play(Sfx.Click);
+                _levels.SetActive(false);
+                StartLevelChecked(_app.CurrentLevelId);
+            }, 640f, 150f, 64);
+            UiKit.Place((RectTransform)_levelsPlay.transform, 0.5f, 0f, 0f, 150f, 640f, 150f);
+            ShineSweep.Add(_levelsPlay, 0.4f);
+            _levelsPrev = UiPremium.MakeRoundButton(back.transform, UiPremium.Round, UiPremium.Blue, () => { _app.Audio.Play(Sfx.Click); ShowLevelsPage(_levelsPage - 1); }, 110f);
+            UiKit.Place((RectTransform)_levelsPrev.transform, 0f, 0f, 40f, 40f, 110f, 110f);
             Text prev = UiPremium.Heading(_levelsPrev.transform, "<", 64, Color.white, UiPremium.DeepBlue);
             UiKit.Stretch(prev.rectTransform, 0f, 8f, 6f, 0f);
-            _levelsNext = UiPremium.MakeRoundButton(body, UiPremium.Round, UiPremium.Blue, () => { _app.Audio.Play(Sfx.Click); ShowLevelsPage(_levelsPage + 1); }, 110f);
-            UiKit.Place((RectTransform)_levelsNext.transform, 1f, 1f, 18f, -100f, 110f, 110f);
+            _levelsNext = UiPremium.MakeRoundButton(back.transform, UiPremium.Round, UiPremium.Blue, () => { _app.Audio.Play(Sfx.Click); ShowLevelsPage(_levelsPage + 1); }, 110f);
+            UiKit.Place((RectTransform)_levelsNext.transform, 1f, 0f, -40f, 40f, 110f, 110f);
             Text next = UiPremium.Heading(_levelsNext.transform, ">", 64, Color.white, UiPremium.DeepBlue);
             UiKit.Stretch(next.rectTransform, 6f, 8f, 0f, 0f);
-
-            // The map: one metro line snaking through twenty stations.
-            _levelsGrid = UiKit.Place(UiKit.MakeRect("Map", body), 0.5f, 1f, 0f, -330f, 932f, 1080f);
-            Image well = UiKit.MakeImage(_levelsGrid, "Well", UiPremium.Well, Color.white);
-            UiKit.Stretch(well.rectTransform);
-            Sprite mapArt = UiKit.Art("map_bg");
-            if (mapArt != null)
-            {
-                // A soft painted city under the line, clipped to the well's rounded corners.
-                Image clip = UiKit.MakeImage(well.transform, "MapClip", UiKit.Rounded, Color.white);
-                UiKit.Stretch(clip.rectTransform, 6f, 6f, 6f, 6f);
-                clip.pixelsPerUnitMultiplier = 0.5f;
-                clip.gameObject.AddComponent<Mask>().showMaskGraphic = false;
-                Image map = UiKit.MakeImage(clip.transform, "Map", mapArt, new Color(1f, 1f, 1f, 0.92f));
-                UiKit.Stretch(map.rectTransform);
-                var cover = map.gameObject.AddComponent<AspectRatioFitter>();
-                cover.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
-                cover.aspectRatio = mapArt.rect.width / mapArt.rect.height;
-            }
-            _levelsPageLabel = UiKit.MakeText(body, "", 34, new Color(1f, 1f, 1f, 0.85f));
-            UiKit.Place(_levelsPageLabel.rectTransform, 0.5f, 0f, 0f, -8f, 600f, 50f);
-            Mascot((RectTransform)body.parent, "think", 210f, -390f, -14f);
+            _levelsPageLabel = UiPremium.Heading(back.transform, "", 40, Color.white, UiPremium.DeepBlue);
+            UiKit.Place(_levelsPageLabel.rectTransform, 0.5f, 0f, 0f, 62f, 500f, 60f);
+            back.gameObject.SetActive(false);
         }
 
-        // Station spots on the level map: four rows of five, the line running left to right, then back.
+        // Station spots on the level map, first at the bottom: the track swings left and right as it climbs.
+        private const float MapStep = 190f, MapFoot = 130f;
         private static Vector2 MapSpot(int index)
         {
-            int row = index / 5, col = index % 5;
-            if (row % 2 == 1) col = 4 - col;
-            return new Vector2(-352f + col * 176f, -130f - row * 268f);
+            return new Vector2(Mathf.Sin(index * 0.85f) * 270f, MapFoot + index * MapStep);
         }
+
+        // The win screen is a celebration, not a card: these are its rows, in canvas units from the screen centre.
+        private const float WinRibbonY = 615f, WinStarsY = 420f, WinHeroY = 135f, WinCoinsY = -130f, WinChestY = -295f,
+            WinDoubleY = -475f, WinNextY = -655f, WinPromoY = -820f, ChestTrackWidth = 600f;
+
+        private RectTransform _winStage, _winRibbon, _winHero, _winBankHolder, _chestTrack, _chestFill, _chestStar;
+        private Text _winTitle, _winBank, _winDoubleAmount, _chestCount;
+        private Button _winNext;
+        private int _winReward;
 
         private void BuildWin()
         {
-            RectTransform content;
-            Sprite ribbon = UiKit.Art("ribbon");
-            _win = UiKit.Modal(_root, "LevelComplete", ribbon != null ? "" : "Level Complete!", out content);
-            Mascot(content, "cheer", 330f, 0f, 50f);
-            if (ribbon != null)
+            // The station dims, the cheering conductor stands in a burst of golden light, the stars stamp down one by
+            // one, the reward counts up and flies to the counter, and the next level is the one big button.
+            Image dim = UiKit.MakeImage(_root, "LevelComplete", null, new Color(0f, 0f, 0f, 0f), true);
+            UiKit.Stretch(dim.rectTransform);
+            Image shade = UiKit.MakeImage(dim.transform, "Dim", null, new Color(0.02f, 0.05f, 0.15f, 0.88f));
+            UiKit.Stretch(shade.rectTransform, -400f, -400f, -400f, -400f);
+            _win = dim.gameObject;
+            _winStage = UiKit.Place(UiKit.MakeRect("Stage", dim.transform), 0.5f, 0.5f, 0f, 0f, 1000f, 1700f);
+            RectTransform stage = _winStage;
+            Color clear = new Color(1f, 1f, 1f, 0f);
+
+            // The light: soft turning rays under the painted golden burst (Art/win_glow, made from
+            // MetroSort-Media/Gorseller/kazanma-isik.png with its brightness as alpha), turning the other way.
+            UiPremium.Rays(stage, 1300f, 0f, WinHeroY, 0.30f);
+            Sprite glowArt = UiKit.Art("win_glow");
+            if (glowArt != null)
             {
-                // The ribbon is wider than the card and overlaps its top edge; the conductor stands behind it.
-                RectTransform slot = UiKit.MakeRect("Title", content);
-                slot.sizeDelta = new Vector2(780f, 130f);
-                Image band = UiKit.MakeImage(slot, "Ribbon", ribbon, Color.white);
-                band.preserveAspect = true;
-                float bandWidth = 980f, bandHeight = bandWidth * ribbon.rect.height / ribbon.rect.width;
-                UiKit.Place(band.rectTransform, 0.5f, 0.5f, 0f, 40f, bandWidth, bandHeight);
-                Text t = UiKit.MakeText(band.transform, "Level Complete!", 62, Color.white);
-                UiKit.Place(t.rectTransform, 0.5f, 0.5f, 0f, bandHeight * 0.13f, bandWidth * 0.60f, 110f);
-                t.resizeTextForBestFit = true;
-                t.resizeTextMinSize = 30;
-                t.resizeTextMaxSize = 62;
-                t.horizontalOverflow = HorizontalWrapMode.Overflow;
-                UiKit.Emboss(t, new Color(0.50f, 0.06f, 0.10f, 0.9f));
+                Image glow = UiKit.MakeImage(stage, "Glow", glowArt, Color.white);
+                glow.preserveAspect = true;
+                UiKit.Place(glow.rectTransform, 0.5f, 0.5f, 0f, WinHeroY, 1180f, 1180f);
+                glow.gameObject.AddComponent<Spin>().DegreesPerSecond = -6f;
             }
-            RectTransform stars = UiKit.MakeRect("Stars", content);
-            stars.sizeDelta = new Vector2(780f, 200f);
-            Sprite rays = UiKit.Art("rays");
-            if (rays != null)
+            Sprite cheer = UiKit.Art("conductor_cheer");
+            RectTransform hero = UiKit.Place(UiKit.MakeRect("Hero", stage), 0.5f, 0.5f, 0f, WinHeroY - 20f, 460f, 460f);
+            _winHero = hero;
+            if (cheer != null)
             {
-                Image glow = UiKit.MakeImage(stars, "Rays", rays, new Color(1f, 0.86f, 0.35f, 0.9f));
-                UiKit.Place(glow.rectTransform, 0.5f, 0.5f, 0f, 10f, 560f, 560f);
-                glow.gameObject.AddComponent<Spin>();
+                Image guide = UiKit.MakeImage(hero, "Conductor", cheer, Color.white);
+                guide.preserveAspect = true;
+                UiKit.Stretch(guide.rectTransform);
+                guide.gameObject.AddComponent<Bob>().Height = 8f;
             }
+
+            // The title ribbon says how well it went: Good, Great or Amazing for one, two or three stars.
+            Image ribbon = UiPremium.Ribbon(stage, "", 860f, 0f, 0f);
+            _winRibbon = ribbon.rectTransform;
+            _winRibbon.anchorMin = _winRibbon.anchorMax = new Vector2(0.5f, 0.5f);
+            _winRibbon.anchoredPosition = new Vector2(0f, WinRibbonY);
+            _winTitle = ribbon.GetComponentInChildren<Text>();
+            UiKit.OneLine(_winTitle, 72, 34);
+
+            // Three stars in an arc, the middle one bigger; an empty slot stays a dim star.
             for (int i = 0; i < 3; i++)
             {
-                _winStars[i] = UiKit.MakeImage(stars, "Star" + i, UiKit.Icon("star"), Color.white);
+                bool middle = i == 1;
+                float size = middle ? 280f : 215f;
+                _winStars[i] = UiKit.MakeImage(stage, "Star" + i, UiKit.Icon("star"), Color.white);
                 _winStars[i].preserveAspect = true;
-                float starSize = i == 1 ? 240f : 200f;
-                UiKit.Place(_winStars[i].rectTransform, 0.5f, 0.5f, (i - 1) * 215f, i == 1 ? 22f : 0f, starSize, starSize);
+                UiKit.Place(_winStars[i].rectTransform, 0.5f, 0.5f, (i - 1) * 245f, middle ? WinStarsY + 35f : WinStarsY, size, size);
+                _winStars[i].rectTransform.localRotation = Quaternion.Euler(0f, 0f, (1 - i) * 12f);
                 // An earned star is the 3D one, turning as it lands; the flat picture stays for empty slots.
-                _winStarSpins[i] = UiKit.MakeFlipBook(_winStars[i].transform, "star_spin", starSize * 1.15f);
+                _winStarSpins[i] = UiKit.MakeFlipBook(_winStars[i].transform, "star_spin", size * 1.15f);
                 if (_winStarSpins[i] != null) _winStarSpins[i].Interval = 3.5f + i * 0.6f;
             }
-            // The reward: a navy chip with the turning coin and the amount in gold.
-            RectTransform reward = UiKit.MakeRect("Reward", content);
-            reward.sizeDelta = new Vector2(780f, 96f);
-            _winChip = UiKit.MakeImage(reward, "Chip", UiPremium.Pill, new Color(0.10f, 0.18f, 0.42f, 0.95f));
-            UiKit.Place(_winChip.rectTransform, 0.5f, 0.5f, 0f, 0f, 340f, 90f);
-            _winCoins = UiPremium.Heading(reward, "", 60, UiPremium.Gold, new Color(0.40f, 0.18f, 0.0f, 1f));
-            UiKit.Place(_winCoins.rectTransform, 0.5f, 0.5f, 34f, 2f, 600f, 90f);
+
+            // The reward: a navy chip with the turning coin and the amount in gold, counting up.
+            RectTransform reward = UiKit.Place(UiKit.MakeRect("Reward", stage), 0.5f, 0.5f, 0f, WinCoinsY, 780f, 110f);
+            _winChip = UiKit.MakeImage(reward, "Chip", UiPremium.Pill, new Color(0.08f, 0.15f, 0.38f, 0.96f));
+            UiKit.Place(_winChip.rectTransform, 0.5f, 0.5f, 0f, 0f, 340f, 104f);
+            _winCoins = UiPremium.Heading(reward, "", 72, UiPremium.Gold, new Color(0.40f, 0.18f, 0.0f, 1f));
+            UiKit.Place(_winCoins.rectTransform, 0.5f, 0.5f, 34f, 2f, 600f, 100f);
             _winCoins.horizontalOverflow = HorizontalWrapMode.Overflow;
-            _winCoinSpin = UiKit.MakeFlipBook(reward, "coin_spin", 96f);
+            _winCoinSpin = UiKit.MakeFlipBook(reward, "coin_spin", 112f);
             if (_winCoinSpin != null) _winCoinSpin.Loop = true;
 
-            // Star chest: every new star of a level flies into a slot; a full row opens the chest.
-            RectTransform chestRow = UiKit.MakeRect("StarChest", content);
-            chestRow.sizeDelta = new Vector2(780f, 212f);
-            Image well = UiKit.MakeImage(chestRow, "Well", UiPremium.Well, Color.white);
-            UiKit.Stretch(well.rectTransform);
-            // Soft turning rays behind the chest, as behind the offers in the shop.
-            RectTransform raysHolder = UiKit.Place(UiKit.MakeRect("Glow", chestRow), 0f, 0.5f, 118f, 6f, 10f, 10f);
-            raysHolder.pivot = new Vector2(0.5f, 0.5f);
-            UiPremium.Rays(raysHolder, 250f, 0f, 0f, 0.7f);
+            // Star chest: a slim bar that fills with the level's new stars, the chest waiting at its end.
+            RectTransform chestRow = UiKit.Place(UiKit.MakeRect("StarChest", stage), 0.5f, 0.5f, 0f, WinChestY, 820f, 190f);
+            Text chestTitle = UiPremium.Heading(chestRow, "Star Chest", 34, new Color(1f, 0.90f, 0.50f), new Color(0.03f, 0.06f, 0.20f, 0.95f));
+            UiKit.Place(chestTitle.rectTransform, 0f, 0.5f, 70f, 52f, 420f, 50f);
+            chestTitle.alignment = TextAnchor.MiddleLeft;
+            Image track = UiKit.MakeImage(chestRow, "Track", UiPremium.Pill, new Color(0.02f, 0.06f, 0.20f, 0.90f));
+            _chestTrack = UiKit.Place(track.rectTransform, 0f, 0.5f, 40f, -12f, ChestTrackWidth + 12f, 66f);
+            Image fill = UiKit.MakeImage(track.transform, "Fill", UiPremium.Pill, UiPremium.Gold);
+            _chestFill = UiKit.Place(fill.rectTransform, 0f, 0.5f, 6f, 0f, 54f, 54f);
+            _chestCount = UiPremium.Heading(track.transform, "", 36, Color.white, new Color(0.03f, 0.06f, 0.20f, 0.95f));
+            UiKit.Stretch(_chestCount.rectTransform, 60f, 2f, 60f, 0f);
+            Image barStar = UiKit.AddIcon(track.transform, "star", 92f, 0f, 0.5f, 4f, 4f);
+            _chestStar = barStar.rectTransform;
+            UiPremium.Rays(chestRow, 300f, 310f, 0f, 0.55f);
             Sprite chestArt = UiKit.Art("chest");
             Image chestIcon = UiKit.MakeImage(chestRow, "Chest", chestArt != null ? chestArt : UiKit.Icon("gift"), Color.white);
             chestIcon.preserveAspect = true;
-            _chestIcon = UiKit.Place(chestIcon.rectTransform, 0f, 0.5f, 118f, 10f, 196f, 196f);
-            _chestIcon.pivot = new Vector2(0.5f, 0.5f);
+            _chestIcon = UiKit.Place(chestIcon.rectTransform, 0.5f, 0.5f, 310f, 6f, 190f, 190f);
             _chestIdle = chestIcon.gameObject.AddComponent<ChestIdle>();
-            Text chestTitle = UiPremium.Heading(chestRow, "Star Chest", 38, new Color(1f, 0.90f, 0.50f), new Color(0.03f, 0.06f, 0.20f, 0.95f));
-            UiKit.Place(chestTitle.rectTransform, 0f, 1f, 236f, -12f, 330f, 52f);
-            chestTitle.alignment = TextAnchor.MiddleLeft;
-            _chestPrize = UiPremium.Heading(chestRow, "", 38, UiPremium.Gold, new Color(0.40f, 0.18f, 0.0f, 1f));
-            UiKit.Place(_chestPrize.rectTransform, 1f, 1f, -26f, -12f, 120f, 52f);
-            _chestPrize.alignment = TextAnchor.MiddleRight;
-            UiKit.AddIcon(chestRow, "coin", 56f, 1f, 1f, -138f, -37f);
-            _chestNote = UiKit.MakeText(chestRow, "", 28, new Color(0.90f, 0.95f, 1f), TextAnchor.MiddleLeft, FontStyle.Normal);
-            UiKit.Place(_chestNote.rectTransform, 0f, 1f, 236f, -64f, 520f, 40f);
-            UiKit.Emboss(_chestNote, new Color(0.03f, 0.08f, 0.24f, 0.7f));
-            int slots = Mathf.Clamp(_app.Services.Config.StarChestStars, 1, 12);
-            _chestStars = new Image[slots];
-            float slotW = 520f / slots;
-            for (int i = 0; i < slots; i++)
-            {
-                Image hole = UiKit.MakeImage(chestRow, "Slot" + i, UiKit.Circle, new Color(0.03f, 0.07f, 0.22f, 0.55f));
-                hole.type = Image.Type.Simple;
-                UiKit.Place(hole.rectTransform, 0f, 0f, 236f + slotW * (i + 0.5f), 54f, slotW - 6f, slotW - 6f).pivot = new Vector2(0.5f, 0.5f);
-                Image star = UiKit.AddIcon(hole.transform, "star_off", slotW + 4f, 0.5f, 0.5f, 0f, 2f);
-                star.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-                _chestStars[i] = star;
-            }
+            _chestPrize = UiPremium.Heading(chestRow, "", 34, UiPremium.Gold, new Color(0.40f, 0.18f, 0.0f, 1f));
+            UiKit.Place(_chestPrize.rectTransform, 0.5f, 0.5f, 310f, -88f, 200f, 46f);
 
-            // Continue is the big call to action; home and the coin video share the row under it.
-            Button next = Row(content, "Continue", Palette.UiGreen, OnContinue, 150f, 62);
-            ShineSweep.Add(next, 1.0f);
-            // The call to action breathes gently, so the eye lands on it first.
-            next.GetComponent<PressScale>().Breathe = 0.035f;
-            RectTransform actions = UiKit.MakeRect("Actions", content);
-            actions.sizeDelta = new Vector2(780f, 124f);
-            _winHome = UiPremium.MakeRoundButton(actions, UiPremium.Round, UiPremium.Blue, () => { _app.Audio.Play(Sfx.Click); _app.GoToMenu(); }, 122f);
+            // Double the reward for a video: a gold button with the red play badge and the new amount on a white chip.
+            _winAdButton = Btn(stage, "Double it", WinGold, OnDoubleReward, 720f, 132f, 50);
+            UiKit.Place((RectTransform)_winAdButton.transform, 0.5f, 0.5f, 0f, WinDoubleY, 720f, 132f);
+            Image video = UiKit.MakeImage(_winAdButton.transform, "Video", UiPremium.Round, new Color(0.92f, 0.20f, 0.22f));
+            UiKit.Place(video.rectTransform, 0f, 0.5f, 28f, 4f, 88f, 88f);
+            UiKit.AddIcon(video.transform, "play", 46f, 0.5f, 0.5f, 4f, 2f);
+            UiKit.Stretch(UiKit.LabelOf(_winAdButton).rectTransform, 126f, 10f, 270f, 6f);
+            RectTransform doubled = UiKit.Place(UiKit.MakeRect("Amount", _winAdButton.transform), 1f, 0.5f, -26f, 4f, 230f, 84f);
+            Image doubledChip = UiKit.MakeImage(doubled, "Chip", UiPremium.Pill, new Color(1f, 1f, 1f, 0.97f));
+            UiKit.Stretch(doubledChip.rectTransform);
+            UiKit.AddIcon(doubled, "coin", 62f, 0f, 0.5f, 40f, 0f);
+            _winDoubleAmount = UiPremium.Heading(doubled, "", 46, new Color(0.62f, 0.34f, 0.02f), clear);
+            UiKit.Stretch(_winDoubleAmount.rectTransform, 74f, 2f, 14f, 2f);
+            _winAdButton.gameObject.SetActive(false);
+
+            // The one big call to action: on to the next level, named.
+            _winNext = Btn(stage, "Continue", Palette.UiGreen, OnContinue, 780f, 176f, 66);
+            UiKit.Place((RectTransform)_winNext.transform, 0.5f, 0.5f, 0f, WinNextY, 780f, 176f);
+            ShineSweep.Add(_winNext, 1.0f);
+            _winNext.GetComponent<PressScale>().Breathe = 0.035f;
+
+            // Home is small, up in the corner level with the coin counter (both placed beside the bar's in ShowWin).
+            _winHome = UiPremium.MakeRoundButton(dim.transform, UiPremium.Round, UiPremium.Blue, () => { _app.Audio.Play(Sfx.Click); _app.GoToMenu(); }, 110f);
             _winHome.name = "Button_Home";
-            UiPremium.House(_winHome.transform, 76f, HomeDoor);
-            _winAdButton = Btn(actions, "+" + Loc.Number(_app.Services.Config.RewardedAdCoins), UiPremium.Orange, () =>
-            {
-                _winAdButton.gameObject.SetActive(false);
-                LayoutWinActions();
-                WatchAdForCoins();
-            }, 630f, 118f, 60);
-            RowIcon(_winAdButton, UiKit.Art("video_coins") != null ? "video_coins" : "gift");
-            RewardAmount(_winAdButton, 630f);
-            LayoutWinActions();
+            UiKit.Place((RectTransform)_winHome.transform, 0f, 1f, 100f, -100f, 110f, 110f);
+            ((RectTransform)_winHome.transform).pivot = new Vector2(0.5f, 0.5f);
+            UiPremium.House(_winHome.transform, 68f, HomeDoor);
+            _winBank = CoinPill(dim.transform, 1f, 1f, -20f, -40f);
+            _winBankHolder = (RectTransform)_winBank.transform.parent;
+            Transform bankPlus = _winBankHolder.Find("RoundButton");
+            if (bankPlus != null) Destroy(bankPlus.gameObject);
 
             // One of the studio's other games, on every fifth level only: icon, a line and a small Get button.
-            _winPromo = UiKit.MakeRect("MoreGame", content);
-            _winPromo.sizeDelta = new Vector2(780f, 118f);
+            _winPromo = UiKit.Place(UiKit.MakeRect("MoreGame", stage), 0.5f, 0.5f, 0f, WinPromoY, 780f, 118f);
             Image promoPaper = UiKit.MakeImage(_winPromo, "Paper", UiKit.Rounded, Color.white);
             UiKit.Stretch(promoPaper.rectTransform);
             _winPromoIcon = UiKit.MakeImage(_winPromo, "Icon", null, Color.white);
@@ -1818,7 +1875,11 @@ namespace MetroSort.Game
             Button promoGet = Btn(_winPromo, "Get", Palette.UiGreen, () => OpenStore(_winPromoGame), 180f, 84f, 38);
             UiKit.Place((RectTransform)promoGet.transform, 1f, 0.5f, -16f, 0f, 180f, 84f);
             _winPromo.gameObject.SetActive(false);
+            dim.gameObject.SetActive(false);
         }
+
+        /// <summary>The gold of the double-reward video button.</summary>
+        private static readonly Color WinGold = new Color(1f, 0.70f, 0.10f);
 
         /// <summary>The door of the white house on the blue home buttons: a deeper blue than the button.</summary>
         private static readonly Color HomeDoor = new Color(0.10f, 0.33f, 0.74f);
@@ -1856,18 +1917,11 @@ namespace MetroSort.Game
                 fx.effectColor = fx is Outline ? ink : new Color(ink.r, ink.g, ink.b, 0.55f);
         }
 
-        /// <summary>Home sits left of the coin video, or alone in the middle once the video is gone.</summary>
-        private void LayoutWinActions()
-        {
-            bool ad = _winAdButton.gameObject.activeSelf;
-            UiKit.Place((RectTransform)_winHome.transform, ad ? 0f : 0.5f, 0.5f, 0f, 0f, 122f, 122f);
-            UiKit.Place((RectTransform)_winAdButton.transform, 1f, 0.5f, 0f, 0f, 630f, 118f);
-        }
 
         // ------------------------------------------------------------------ the studio's other games
 
         private Button _moreGamesButton;
-        private Image _moreGamesIcon;
+        private Image _dailyBadge;
         private GameObject _moreGames;
         private RectTransform _moreGamesBody, _winPromo;
         private Image _winPromoIcon;
@@ -1901,11 +1955,6 @@ namespace MetroSort.Game
             if (_moreGamesBody == null) return;
             List<StudioGame> games = _app.MoreGames.Games;
             _moreGamesButton.gameObject.SetActive(games.Count > 0);
-            if (games.Count > 0)
-            {
-                _moreGamesIcon.sprite = games[0].Icon;
-                _moreGamesIcon.enabled = games[0].Icon != null;
-            }
             for (int i = _moreGamesBody.childCount - 1; i >= 0; i--) Destroy(_moreGamesBody.GetChild(i).gameObject);
             // The card is as tall as its list.
             ((RectTransform)_moreGamesBody.parent).sizeDelta = new Vector2(1000f, 196f + Mathf.Clamp(games.Count, 1, 4) * 262f);
@@ -1952,80 +2001,81 @@ namespace MetroSort.Game
 
         private void BuildLose()
         {
-            RectTransform content;
-            _lose = UiKit.Modal(_root, "LevelFailed", "", out content);
-            // The title rides on the red ribbon over the card's top edge, like every other popup.
-            var layout = content.GetComponent<VerticalLayoutGroup>();
-            layout.padding = new RectOffset(56, 56, 118, 44);
-            layout.spacing = 24f;
-            Image ribbon = UiPremium.Ribbon(content, "", 760f, 0f, 22f);
-            ribbon.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
-            _loseTitle = ribbon.GetComponentInChildren<Text>();
-            UiKit.OneLine(_loseTitle, 56, 30); // smaller than the ribbon's 70: "İstasyon Tıkandı" still reads large
-            Color navy = new Color(0.09f, 0.16f, 0.38f);
+            // A full-screen moment rather than a small card: the station dims behind, the sad conductor stands in a
+            // soft light, and the one way to keep this attempt (one more platform) is the big button.
+            Image dim = UiKit.MakeImage(_root, "LevelFailed", null, new Color(0f, 0f, 0f, 0f), true);
+            UiKit.Stretch(dim.rectTransform);
+            Image shadeAll = UiKit.MakeImage(dim.transform, "Dim", null, new Color(0.02f, 0.05f, 0.15f, 0.86f));
+            UiKit.Stretch(shadeAll.rectTransform, -400f, -400f, -400f, -400f);
+            _lose = dim.gameObject;
+            RectTransform stage = UiKit.Place(UiKit.MakeRect("Stage", dim.transform), 0.5f, 0.5f, 0f, 0f, 1000f, 1700f);
+            stage.gameObject.AddComponent<PopIn>();
             Color clear = new Color(1f, 1f, 1f, 0f);
 
-            // What happened, on one calm white card: the sad conductor, how many are still waiting, and why.
-            RectTransform hero = UiKit.MakeRect("Hero", content);
-            hero.sizeDelta = new Vector2(788f, 300f);
-            Image paper = UiKit.MakeImage(hero, "Paper", UiKit.Rounded, Color.white);
-            UiKit.Stretch(paper.rectTransform);
-            var paperShadow = paper.gameObject.AddComponent<Shadow>();
-            paperShadow.effectColor = new Color(0.02f, 0.10f, 0.34f, 0.30f);
-            paperShadow.effectDistance = new Vector2(0f, -8f);
+            // The same gold-framed card and red ribbon as every other popup; its bottom follows the last row.
+            _losePanel = UiKit.MakeImage(stage, "Panel", UiPremium.Panel, Color.white, true);
+            _losePanel.pixelsPerUnitMultiplier = 0.8f;
+            var panelShadow = _losePanel.gameObject.AddComponent<Shadow>();
+            panelShadow.effectColor = new Color(0f, 0f, 0.05f, 0.45f);
+            panelShadow.effectDistance = new Vector2(0f, -18f);
+            Image ribbon = UiPremium.Ribbon(stage, "", 820f, 0f, 0f);
+            ribbon.rectTransform.anchorMin = ribbon.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            ribbon.rectTransform.anchoredPosition = new Vector2(0f, LosePanelTop + 10f);
+            _loseTitle = ribbon.GetComponentInChildren<Text>();
+            UiKit.OneLine(_loseTitle, 60, 30);
+            _loseReason = UiKit.MakeText(stage, "", 34, new Color(0.10f, 0.20f, 0.45f), TextAnchor.MiddleCenter, FontStyle.Normal);
+            UiKit.Place(_loseReason.rectTransform, 0.5f, 0.5f, 0f, 392f, 760f, 70f);
+            _loseReason.resizeTextForBestFit = true;
+            _loseReason.resizeTextMinSize = 22;
+            _loseReason.resizeTextMaxSize = 36;
+
+            // The conductor in a pool of light.
+            UiPremium.Rays(stage, 640f, 0f, 205f, 0.30f);
             Sprite sad = UiKit.Art("conductor_sad");
             if (sad != null)
             {
-                Image guide = UiKit.MakeImage(hero, "Conductor", sad, Color.white);
+                Image guide = UiKit.MakeImage(stage, "Conductor", sad, Color.white);
                 guide.preserveAspect = true;
-                UiKit.Place(guide.rectTransform, 0f, 0.5f, 22f, 0f, 262f, 262f);
-                guide.gameObject.AddComponent<Bob>().Height = 4f;
+                UiKit.Place(guide.rectTransform, 0.5f, 0.5f, 0f, 205f, 340f, 340f);
+                guide.gameObject.AddComponent<Bob>().Height = 6f;
             }
-            _loseLeft = UiPremium.Heading(hero, "", 124, UiPremium.Red, clear);
-            UiKit.Place(_loseLeft.rectTransform, 0f, 0.5f, 296f, 58f, 470f, 132f);
-            Text waitingLabel = UiPremium.Heading(hero, "passengers left", 42, navy, clear);
-            UiKit.Place(waitingLabel.rectTransform, 0f, 0.5f, 296f, -30f, 470f, 56f);
-            UiKit.OneLine(waitingLabel, 42, 22);
-            _loseReason = UiKit.MakeText(hero, "", 28, new Color(0.36f, 0.43f, 0.58f), TextAnchor.MiddleCenter, FontStyle.Normal);
-            UiKit.Place(_loseReason.rectTransform, 0f, 0.5f, 296f, -96f, 470f, 68f);
-            _loseReason.resizeTextForBestFit = true;
-            _loseReason.resizeTextMinSize = 18;
-            _loseReason.resizeTextMaxSize = 28;
 
-            // Two ways to carry on from here with one more platform, side by side: pay for it, or watch a video.
-            _loseOffers = UiKit.MakeRect("Offers", content);
-            _loseOffers.sizeDelta = new Vector2(788f, 236f);
-            _loseContinue = Btn(_loseOffers, "Continue", Palette.UiGreen, () => _app.Game.UseExtraPlatform(), 384f, 236f, 50);
-            UiKit.Place((RectTransform)_loseContinue.transform, 0f, 0.5f, 0f, 0f, 384f, 236f);
+            // How close it was: a dark pill with the count of riders still waiting.
+            Image pill = UiKit.MakeImage(stage, "Left", UiPremium.Pill, new Color(0.08f, 0.15f, 0.36f, 0.95f));
+            UiKit.Place(pill.rectTransform, 0.5f, 0.5f, 0f, -10f, 560f, 100f);
+            _loseLeft = UiPremium.Heading(pill.transform, "", 60, UiPremium.Gold, new Color(0.40f, 0.20f, 0.02f, 1f));
+            UiKit.Place(_loseLeft.rectTransform, 0f, 0.5f, 40f, 2f, 150f, 90f);
+            _loseLeft.alignment = TextAnchor.MiddleRight;
+            Text waitingLabel = UiPremium.Heading(pill.transform, "passengers left", 40, Color.white, clear);
+            UiKit.Place(waitingLabel.rectTransform, 0f, 0.5f, 206f, 2f, 330f, 70f);
+            waitingLabel.alignment = TextAnchor.MiddleLeft;
+            UiKit.OneLine(waitingLabel, 40, 22);
+
+            // The offer: one more platform, for coins (or one owned), and the same for a video below it.
+            _loseOffers = UiKit.Place(UiKit.MakeRect("Offers", stage), 0.5f, 0.5f, 0f, -250f, 780f, 320f);
+            _loseContinue = Btn(_loseOffers, "Continue", Palette.UiGreen, () => _app.Game.UseExtraPlatform(), 780f, 176f, 60);
+            UiKit.Place((RectTransform)_loseContinue.transform, 0.5f, 1f, 0f, 0f, 780f, 176f);
             ShineSweep.Add(_loseContinue, 0.6f);
             _loseContinue.GetComponent<PressScale>().Breathe = 0.03f;
-            UiKit.AddIcon(_loseContinue.transform, BoosterIcon(2), 112f, 0.5f, 1f, 0f, -68f);
-            UiKit.Stretch(UiKit.LabelOf(_loseContinue).rectTransform, 12f, 74f, 12f, 116f);
-            // What it costs, on a light chip: the platforms owned, or the coin price.
-            RectTransform price = UiKit.Place(UiKit.MakeRect("Price", _loseContinue.transform), 0.5f, 0f, 0f, 20f, 190f, 56f);
-            Image chip = UiKit.MakeImage(price, "Chip", UiPremium.Pill, new Color(1f, 1f, 1f, 0.96f));
+            UiKit.AddIcon(_loseContinue.transform, BoosterIcon(2), 132f, 0f, 0.5f, 92f, 6f);
+            UiKit.Stretch(UiKit.LabelOf(_loseContinue).rectTransform, 170f, 16f, 250f, 10f);
+            RectTransform price = UiKit.Place(UiKit.MakeRect("Price", _loseContinue.transform), 1f, 0.5f, -30f, 4f, 210f, 76f);
+            Image chip = UiKit.MakeImage(price, "Chip", UiPremium.Pill, new Color(1f, 1f, 1f, 0.97f));
             UiKit.Stretch(chip.rectTransform);
-            _losePriceCoin = UiKit.AddIcon(price, "coin", 46f, 0f, 0.5f, 12f, 0f).gameObject;
-            _losePrice = UiPremium.Heading(price, "", 36, new Color(0.10f, 0.42f, 0.10f), clear);
-            UiKit.Stretch(_losePrice.rectTransform, 58f, 2f, 14f, 2f);
+            _losePriceCoin = UiKit.AddIcon(price, "coin", 58f, 0f, 0.5f, 14f, 0f).gameObject;
+            _losePrice = UiPremium.Heading(price, "", 44, new Color(0.10f, 0.42f, 0.10f), clear);
+            UiKit.Stretch(_losePrice.rectTransform, 70f, 2f, 14f, 2f);
 
-            // A red play badge says "video" (the coin art would promise coins).
-            _loseAd = Btn(_loseOffers, "Watch", UiPremium.Orange, ContinueWithAd, 384f, 236f, 50);
-            UiKit.Place((RectTransform)_loseAd.transform, 1f, 0.5f, 0f, 0f, 384f, 236f);
+            _loseAd = Btn(_loseOffers, "Watch: free continue", UiPremium.Orange, ContinueWithAd, 780f, 120f, 42);
+            UiKit.Place((RectTransform)_loseAd.transform, 0.5f, 0f, 0f, 0f, 780f, 120f);
             Image video = UiKit.MakeImage(_loseAd.transform, "Video", UiPremium.Round, new Color(0.92f, 0.20f, 0.22f));
-            UiKit.Place(video.rectTransform, 0.5f, 1f, 0f, -20f, 96f, 96f);
-            UiKit.AddIcon(video.transform, "play", 48f, 0.5f, 0.5f, 4f, 2f);
-            UiKit.Stretch(UiKit.LabelOf(_loseAd).rectTransform, 12f, 74f, 12f, 116f);
-            RectTransform free = UiKit.Place(UiKit.MakeRect("Free", _loseAd.transform), 0.5f, 0f, 0f, 20f, 190f, 56f);
-            Image freeChip = UiKit.MakeImage(free, "Chip", UiPremium.Pill, new Color(1f, 1f, 1f, 0.96f));
-            UiKit.Stretch(freeChip.rectTransform);
-            Text freeText = UiPremium.Heading(free, "Free", 34, new Color(0.78f, 0.36f, 0.02f), clear);
-            UiKit.Stretch(freeText.rectTransform, 12f, 2f, 12f, 2f);
-            UiKit.OneLine(freeText, 34, 18);
+            UiKit.Place(video.rectTransform, 0f, 0.5f, 30f, 2f, 84f, 84f);
+            UiKit.AddIcon(video.transform, "play", 44f, 0.5f, 0.5f, 4f, 2f);
+            UiKit.Stretch(UiKit.LabelOf(_loseAd).rectTransform, 130f, 8f, 30f, 6f);
 
-            // Last row: home, undo the last move (round, with its count) and Try Again.
-            RectTransform actions = UiKit.MakeRect("Actions", content);
-            actions.sizeDelta = new Vector2(788f, 124f);
+            // Last row, quieter: home, undo the last move (with its count) and Try Again.
+            _loseActions = UiKit.Place(UiKit.MakeRect("Actions", stage), 0.5f, 0.5f, 0f, -520f, 780f, 124f);
+            RectTransform actions = _loseActions;
             _loseHome = UiPremium.MakeRoundButton(actions, UiPremium.Round, UiPremium.Blue, () => { _app.Audio.Play(Sfx.Click); SpendLife(_app.GoToMenu); }, 122f);
             _loseHome.name = "Button_Home";
             UiKit.Place((RectTransform)_loseHome.transform, 0f, 0.5f, 0f, 0f, 122f, 122f);
@@ -2044,10 +2094,11 @@ namespace MetroSort.Game
             _loseRetry = UiKit.Place((RectTransform)retry.transform, 1f, 0.5f, 0f, 0f, 498f, 118f);
             UiKit.Stretch(UiKit.LabelOf(retry).rectTransform, 20f, 16f, 118f, 6f);
             LifeCostTag(retry.transform);
-            // Going home costs a life as well: one quiet line instead of a heart badge on every button.
-            Text lifeNote = UiKit.MakeText(content, "Leaving the level also costs a life", 24, new Color(0.88f, 0.93f, 1f), TextAnchor.MiddleCenter, FontStyle.Normal);
-            UiKit.Emboss(lifeNote, new Color(0.03f, 0.08f, 0.24f, 0.6f));
-            lifeNote.rectTransform.sizeDelta = new Vector2(780f, 32f);
+            _loseLifeTag = retry.transform.Find("LifeCost").gameObject;
+            Text lifeNote = UiKit.MakeText(stage, "Leaving the level also costs a life", 28, new Color(0.20f, 0.30f, 0.55f), TextAnchor.MiddleCenter, FontStyle.Normal);
+            UiKit.Place(lifeNote.rectTransform, 0.5f, 0.5f, 0f, -620f, 860f, 40f);
+            _loseLifeNote = lifeNote.gameObject;
+            dim.gameObject.SetActive(false);
         }
 
         /// <summary>A rewarded video pays for the extra platform, which is then used straight away.</summary>
@@ -2082,7 +2133,8 @@ namespace MetroSort.Game
             bool inLevel = state != AppState.Menu && state != AppState.Boot;
             _menu.SetActive(state == AppState.Menu);
             if (_menuBackdrop != null) _menuBackdrop.SetActive(state == AppState.Menu);
-            _hud.SetActive(inLevel);
+            // The win screen has its own coin counter and home button; the level's bar would only show through.
+            _hud.SetActive(inLevel && state != AppState.LevelComplete);
             _win.SetActive(state == AppState.LevelComplete);
             _lose.SetActive(state == AppState.LevelFailed);
             if (state == AppState.Playing || (state != AppState.Paused && _settingsInGame)) _settings.SetActive(false);
@@ -2116,6 +2168,7 @@ namespace MetroSort.Game
             _menuCoins.text = coins;
             _hudCoins.text = coins;
             _shopCoins.text = coins;
+            if (_winBank != null) _winBank.text = coins;
 
             int current = _app.CurrentLevelId;
             LevelData next = s.Levels.Get(current);
@@ -2188,11 +2241,19 @@ namespace MetroSort.Game
             _losePriceCoin.SetActive(platformCount <= 0);
             UiKit.Stretch(_losePrice.rectTransform, platformCount > 0 ? 14f : 58f, 2f, 14f, 2f);
             _loseAd.gameObject.SetActive(canWatch);
-            // With no video on offer the paid Continue takes the whole row.
-            ((RectTransform)_loseContinue.transform).sizeDelta = new Vector2(canWatch ? 384f : 788f, 236f);
+            // Without offers the quieter row moves up under the riders' count.
+            _loseActions.anchoredPosition = new Vector2(0f, canContinue ? (canWatch ? -560f : -500f) : -170f);
             _loseUndo.gameObject.SetActive(game.Board.CanUndo);
             // Without the undo button Try Again takes its place in the row.
             _loseRetry.sizeDelta = new Vector2(game.Board.CanUndo ? 498f : 640f, 118f);
+            // The early levels cost no life, so they say nothing about one.
+            bool freeLevel = s.Lives.IsFreeLevel(game.Level != null ? game.Level.Id : 0);
+            _loseLifeTag.SetActive(!freeLevel);
+            _loseLifeNote.SetActive(!freeLevel);
+            ((RectTransform)_loseLifeNote.transform).anchoredPosition = new Vector2(0f, _loseActions.anchoredPosition.y - 96f);
+            // The card ends under the last row (or under the note when there is one).
+            float bottom = _loseActions.anchoredPosition.y - (freeLevel ? 110f : 150f);
+            UiKit.Place(_losePanel.rectTransform, 0.5f, 0.5f, 0f, (LosePanelTop + bottom) * 0.5f, 940f, LosePanelTop - bottom);
             _loseLeft.text = Mathf.Max(0, game.Board.State.Total - game.Board.State.Boarded).ToString();
         }
 
@@ -2200,12 +2261,15 @@ namespace MetroSort.Game
         {
             SaveData data = _app.Services.Save.Data;
             GameSettings.AssistedMode = data.AssistedMode;
-            GameSettings.ReducedMotion = data.ReducedMotion;
-            GameSettings.FastTrains = data.FastTrains;
-            _assistSwitch.Set(data.AssistedMode, "ON", "OFF");
-            _motionSwitch.Set(data.ReducedMotion, "ON", "OFF");
-            _fastSwitch.Set(data.FastTrains, "ON", "OFF");
-            _languageLabel.text = Loc.NativeName(Loc.Language);
+            GameSettings.Vibration = data.Vibration;
+            foreach (SettingToggle t in _settingToggles)
+            {
+                bool on = t.Key == "Sound" ? data.SfxVolume > 0.01f : t.Key == "Music" ? data.MusicVolume > 0.01f
+                    : t.Key == "Vibration" ? data.Vibration : data.AssistedMode;
+                t.State.text = Loc.T(on ? "ON" : "OFF");
+                t.State.color = on ? UiPremium.Green : UiPremium.Red;
+                ((Image)t.Round.targetGraphic).color = on ? UiPremium.Gold : new Color(0.62f, 0.66f, 0.74f);
+            }
             _app.Services.Save.Save();
         }
 
@@ -2227,16 +2291,13 @@ namespace MetroSort.Game
             // Resume, restart and menu live on the pause card now; settings is only settings.
             _settingsGameRow.SetActive(false);
             var panel = (RectTransform)_settings.transform.Find("Panel");
-            // On the menu the panel also holds restore, privacy and credits.
-            if (panel != null) panel.sizeDelta = new Vector2(940f, inGame ? 1150f : 1290f);
+            // On the menu the panel also holds restore and privacy.
+            if (panel != null) panel.sizeDelta = new Vector2(940f, inGame ? _settingsGameHeight : _settingsMenuHeight);
             _restoreButton.gameObject.SetActive(!inGame);
             _linksRow.SetActive(!inGame);
             bool privacy = _app.Services.Ads.PrivacyOptionsRequired || !string.IsNullOrEmpty(PrivacyPage);
             _privacyButton.gameObject.SetActive(privacy);
-            UiKit.Place((RectTransform)_creditsButton.transform, privacy ? 1f : 0.5f, 0.5f, 0f, 0f, 415f, 100f);
             SaveData data = _app.Services.Save.Data;
-            if (_musicSlider != null) _musicSlider.SetValueWithoutNotify(data.MusicVolume);
-            if (_soundSlider != null) _soundSlider.SetValueWithoutNotify(data.SfxVolume);
             ApplySettings();
             _settings.SetActive(true);
         }
@@ -2355,8 +2416,125 @@ namespace MetroSort.Game
         public void OpenLevels()
         {
             // Open on the page that contains the level the player is on.
-            ShowLevelsPage((_app.CurrentLevelId - 1) / LevelsPerPage);
+            // Shown first, so the map is laid out against the real width of the screen.
             _levels.SetActive(true);
+            ShowLevelsPage((_app.CurrentLevelId - 1) / LevelsPerPage);
+        }
+
+        // Painted level maps (made from MetroSort-Media/Gorseller/harita-Na.png and -Nb.png): map_Na holds a line's
+        // lower ten stations and map_Nb the upper ten, and Resources/Art/map_spots.json gives each platform's centre
+        // in image pixels (y down). Lines without their own pair reuse the first one.
+        private const int MapThemes = 5;
+        private const float MapSeamOverlap = 0f;      // the joint bands are trimmed in the art itself (harita-Na/b)
+        private static Dictionary<string, List<Vector2>> _mapSpots;
+
+        private static List<Vector2> MapSpots(string name)
+        {
+            if (_mapSpots == null)
+            {
+                _mapSpots = new Dictionary<string, List<Vector2>>();
+                TextAsset file = Resources.Load<TextAsset>("Art/map_spots");
+                Dictionary<string, object> root = file != null ? JsonRead.AsDict(MiniJson.Parse(file.text)) : null;
+                if (root != null)
+                    foreach (KeyValuePair<string, object> kv in root)
+                    {
+                        var spots = new List<Vector2>();
+                        foreach (object o in JsonRead.List(JsonRead.AsDict(kv.Value), "spots"))
+                        {
+                            var xy = o as List<object>;
+                            if (xy != null && xy.Count >= 2) spots.Add(new Vector2(Convert.ToSingle(xy[0]), Convert.ToSingle(xy[1])));
+                        }
+                        _mapSpots[kv.Key] = spots;
+                    }
+            }
+            List<Vector2> found;
+            return _mapSpots.TryGetValue(name, out found) ? found : null;
+        }
+
+        /// <summary>The painted pair for a line (lower, upper), or false when there is none to use.</summary>
+        private static bool PaintedMap(int page, out Sprite lower, out Sprite upper, out List<Vector2> lowSpots, out List<Vector2> highSpots)
+        {
+            foreach (int theme in new[] { page % MapThemes + 1, 1 })
+            {
+                lower = UiKit.Art("map_" + theme + "a");
+                upper = UiKit.Art("map_" + theme + "b");
+                lowSpots = MapSpots("map_" + theme + "a");
+                highSpots = MapSpots("map_" + theme + "b");
+                if (lower != null && upper != null && lowSpots != null && highSpots != null && lowSpots.Count + highSpots.Count >= LevelsPerPage) return true;
+            }
+            lower = upper = null;
+            lowSpots = highSpots = null;
+            return false;
+        }
+
+        /// <summary>Stations on a painted map: the number sits on the painted platform itself.</summary>
+        private RectTransform PaintedStations(int first, int last, Sprite lower, Sprite upper, List<Vector2> lowSpots, List<Vector2> highSpots)
+        {
+            GameServices s = _app.Services;
+            Canvas.ForceUpdateCanvases();
+            float width = ((RectTransform)_levelsScroll.viewport).rect.width;
+            float scale = width / lower.rect.width;
+            float imgH = lower.rect.height * scale, overlap = MapSeamOverlap * scale;
+            float upperY = imgH - overlap;
+            _levelsGrid.sizeDelta = new Vector2(0f, upperY + upper.rect.height * scale);
+            Image low = UiKit.MakeImage(_levelsGrid, "MapLower", lower, Color.white);
+            UiKit.Place(low.rectTransform, 0.5f, 0f, 0f, 0f, width, imgH);
+            Image high = UiKit.MakeImage(_levelsGrid, "MapUpper", upper, Color.white);
+            UiKit.Place(high.rectTransform, 0.5f, 0f, 0f, upperY, width, upper.rect.height * scale);
+            int current = _app.CurrentLevelId;
+            RectTransform here = null;
+            float disc = 84f * scale;
+            for (int id = first; id <= last; id++)
+            {
+                int index = id - first, levelId = id;
+                Vector2 px = index < lowSpots.Count ? lowSpots[index] : highSpots[index - lowSpots.Count];
+                Sprite art = index < lowSpots.Count ? lower : upper;
+                float baseY = index < lowSpots.Count ? 0f : upperY;
+                var at = new Vector2((px.x - art.rect.width * 0.5f) * scale, baseY + (art.rect.height - px.y) * scale);
+                bool unlocked = s.Progression.IsUnlocked(id);
+                bool isHere = id == current;
+                int tier = s.Levels.Get(id).Tier;
+                RectTransform spot = UiKit.Place(UiKit.MakeRect("Station" + id, _levelsGrid), 0.5f, 0f, at.x, at.y - disc * 0.5f, disc, disc);
+                Color face = !unlocked ? new Color(0.36f, 0.40f, 0.48f, 0.82f)
+                    : (isHere ? UiPremium.Gold : (tier >= 2 ? new Color(0.62f, 0.40f, 0.92f, 0.92f) : (tier == 1 ? new Color(0.92f, 0.34f, 0.36f, 0.92f) : new Color(1f, 1f, 1f, 0f))));
+                Button b = UiPremium.MakeRoundButton(spot, UiPremium.Round, face, () =>
+                {
+                    _app.Audio.Play(Sfx.Click);
+                    _levels.SetActive(false);
+                    StartLevelChecked(levelId);
+                }, disc * 0.86f);
+                UiKit.Place((RectTransform)b.transform, 0.5f, 0.5f, 0f, 0f, disc * 0.86f, disc * 0.86f);
+                b.interactable = unlocked;
+                if (!unlocked || face.a < 0.01f) b.GetComponent<Shadow>().enabled = false;
+                if (!unlocked)
+                {
+                    UiKit.AddIcon(b.transform, "lock", disc * 0.46f, 0.5f, 0.5f, 0f, 3f);
+                    continue;
+                }
+                bool light = isHere || tier > 0;
+                Text number = UiPremium.Heading(b.transform, id.ToString(), isHere ? 50 : 44, light ? Color.white : UiPremium.DeepBlue,
+                    light ? new Color(0.40f, 0.18f, 0.02f, 0.95f) : new Color(1f, 1f, 1f, 0.85f));
+                UiKit.Stretch(number.rectTransform, 2f, 6f, 2f, 0f);
+                number.resizeTextForBestFit = true;
+                number.resizeTextMinSize = 22;
+                number.resizeTextMaxSize = isHere ? 50 : 44;
+                int stars = s.Progression.GetStars(id);
+                for (int k = 0; k < 3; k++)
+                    UiKit.AddIcon(spot, k < stars ? "star" : "star_off", 40f, 0.5f, 0f, (k - 1) * 36f, -18f + (k == 1 ? -5f : 0f));
+                if (isHere)
+                {
+                    here = spot;
+                    spot.gameObject.AddComponent<Bob>().Height = 5f;
+                    Sprite wave = UiKit.Art("conductor_wave");
+                    if (wave != null)
+                    {
+                        Image guide = UiKit.MakeImage(spot, "Conductor", wave, Color.white);
+                        guide.preserveAspect = true;
+                        UiKit.Place(guide.rectTransform, 0.5f, 0.5f, at.x > 0f ? -150f : 150f, 70f, 200f, 200f);
+                    }
+                }
+            }
+            return here;
         }
 
         private void ShowLevelsPage(int page)
@@ -2365,49 +2543,52 @@ namespace MetroSort.Game
             int count = s.Levels.Count;
             int pages = Mathf.Max(1, (count + LevelsPerPage - 1) / LevelsPerPage);
             _levelsPage = Mathf.Clamp(page, 0, pages - 1);
-            for (int i = _levelsGrid.childCount - 1; i >= 1; i--) Destroy(_levelsGrid.GetChild(i).gameObject);
+            for (int i = _levelsGrid.childCount - 1; i >= 0; i--) Destroy(_levelsGrid.GetChild(i).gameObject);
             int first = _levelsPage * LevelsPerPage + 1;
             int last = Mathf.Min(count, first + LevelsPerPage - 1);
             Color line = Palette.Lines[_levelsPage % Palette.Lines.Length];
             int current = _app.CurrentLevelId;
+            Sprite lowerArt, upperArt;
+            List<Vector2> lowSpots, highSpots;
+            bool painted = PaintedMap(_levelsPage, out lowerArt, out upperArt, out lowSpots, out highSpots);
+            RectTransform here = painted ? PaintedStations(first, last, lowerArt, upperArt, lowSpots, highSpots) : null;
+            if (!painted) _levelsGrid.sizeDelta = new Vector2(0f, MapFoot * 2f + (last - first) * MapStep + 120f);
 
-            // Track first, under the stations: a white-edged band in the line's colour.
+            // Track first, under the stations: dots along the path, in the line's colour where it is open.
             RectTransform track = UiKit.Stretch(UiKit.MakeRect("Track", _levelsGrid));
-            for (int i = 0; i + first < last; i++)
+            for (int i = 0; !painted && i + first < last; i++)
             {
                 Vector2 a = MapSpot(i), b = MapSpot(i + 1);
                 bool done = s.Progression.IsUnlocked(first + i + 1);
-                foreach (bool edge in new[] { true, false })
+                const int Dots = 6;
+                for (int k = 1; k < Dots; k++)
                 {
-                    Image seg = UiKit.MakeImage(track, "Segment", UiKit.Rounded, edge ? Color.white : (done ? line : new Color(0.55f, 0.62f, 0.74f)));
-                    float w = edge ? 40f : 24f;
-                    Vector2 mid = (a + b) * 0.5f;
-                    float len = (b - a).magnitude + w;
-                    seg.rectTransform.anchorMin = seg.rectTransform.anchorMax = new Vector2(0.5f, 1f);
-                    seg.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-                    seg.rectTransform.anchoredPosition = mid;
-                    seg.rectTransform.sizeDelta = Mathf.Abs(b.y - a.y) > 1f ? new Vector2(w, len) : new Vector2(len, w);
-                    seg.pixelsPerUnitMultiplier = 2f;
+                    float t = k / (float)Dots;
+                    Vector2 at = Vector2.Lerp(a, b, t);
+                    at.x = Mathf.Sin((i + t) * 0.85f) * 270f;
+                    Image dot = UiKit.MakeImage(track, "Dot", UiPremium.Round, Color.white);
+                    UiKit.Place(dot.rectTransform, 0.5f, 0f, at.x, at.y - 15f, 30f, 30f);
+                    Image core = UiKit.MakeImage(dot.transform, "Core", UiPremium.Round, done ? line : new Color(0.55f, 0.62f, 0.74f));
+                    UiKit.Stretch(core.rectTransform, 5f, 5f, 5f, 5f);
                 }
             }
 
-            for (int id = first; id <= last; id++)
+            for (int id = first; !painted && id <= last; id++)
             {
                 int levelId = id;
                 Vector2 at = MapSpot(id - first);
                 bool unlocked = s.Progression.IsUnlocked(id);
                 int stars = s.Progression.GetStars(id);
-                bool here = id == current;
-                float size = here ? 150f : 124f;
+                bool isHere = id == current;
+                float size = isHere ? 150f : 124f;
                 int tier = s.Levels.Get(id).Tier;
-                Color fill = !unlocked ? new Color(0.62f, 0.66f, 0.74f) : (here ? UiPremium.Gold : (tier >= 2 ? new Color(0.88f, 0.80f, 1f) : (tier == 1 ? new Color(1f, 0.82f, 0.82f) : Color.white)));
-                // A ring in the line colour around each station, like a metro map; red and purple mark the
-                // Hard and Super Hard stations.
+                Color fill = !unlocked ? new Color(0.62f, 0.66f, 0.74f) : (isHere ? UiPremium.Gold : (tier >= 2 ? new Color(0.88f, 0.80f, 1f) : (tier == 1 ? new Color(1f, 0.82f, 0.82f) : Color.white)));
                 Color ringColor = tier >= 2 ? SuperPurple : (tier == 1 ? HardRed : line);
                 Image ring = UiKit.MakeImage(_levelsGrid, "Ring" + id, UiPremium.Round, unlocked ? ringColor : new Color(0.48f, 0.52f, 0.60f));
-                UiKit.Place(ring.rectTransform, 0.5f, 1f, at.x, at.y + size * 0.5f, size + 22f, size + 22f);
-                ring.rectTransform.pivot = new Vector2(0.5f, 1f);
-                ring.rectTransform.anchoredPosition = new Vector2(at.x, at.y + (size + 22f) * 0.5f);
+                UiKit.Place(ring.rectTransform, 0.5f, 0f, at.x, at.y - (size + 22f) * 0.5f, size + 22f, size + 22f);
+                var ringShadow = ring.gameObject.AddComponent<Shadow>();
+                ringShadow.effectColor = new Color(0f, 0.02f, 0.10f, 0.45f);
+                ringShadow.effectDistance = new Vector2(0f, -8f);
                 Button b = UiPremium.MakeRoundButton(ring.transform, UiPremium.Round, fill, () =>
                 {
                     _app.Audio.Play(Sfx.Click);
@@ -2418,7 +2599,6 @@ namespace MetroSort.Game
                 b.interactable = unlocked;
                 if (tier > 0)
                 {
-                    // A small "!" (Hard) or "!!" (Super Hard) badge, shown on locked stations too.
                     Image mark = UiKit.MakeImage(ring.transform, "Hard", UiPremium.Round, tier >= 2 ? SuperPurple : HardRed);
                     UiKit.Place(mark.rectTransform, 1f, 1f, 8f, 8f, 56f, 56f);
                     Text bang = UiPremium.Heading(mark.transform, tier >= 2 ? "!!" : "!", 34, Color.white, new Color(0.30f, 0.02f, 0.06f, 0.9f));
@@ -2426,30 +2606,51 @@ namespace MetroSort.Game
                 }
                 if (!unlocked)
                 {
-                    UiKit.AddIcon(b.transform, "lock", size * 0.62f, 0.5f, 0.5f, 0f, 4f);
+                    UiKit.AddIcon(b.transform, "lock", size * 0.55f, 0.5f, 0.5f, 0f, 4f);
                     continue;
                 }
-                Text number = UiPremium.Heading(b.transform, id.ToString(), here ? 56 : 46, here ? Color.white : UiPremium.DeepBlue,
-                    here ? new Color(0.55f, 0.28f, 0.02f, 0.95f) : new Color(1f, 1f, 1f, 0.6f));
+                Text number = UiPremium.Heading(b.transform, id.ToString(), isHere ? 56 : 46, isHere ? Color.white : UiPremium.DeepBlue,
+                    isHere ? new Color(0.55f, 0.28f, 0.02f, 0.95f) : new Color(1f, 1f, 1f, 0.6f));
                 UiKit.Stretch(number.rectTransform, 4f, 8f, 4f, 0f);
                 number.resizeTextForBestFit = true;
                 number.resizeTextMinSize = 24;
-                number.resizeTextMaxSize = here ? 56 : 46;
-                if (here) ring.gameObject.AddComponent<Bob>().Height = 6f;
+                number.resizeTextMaxSize = isHere ? 56 : 46;
                 for (int k = 0; k < 3; k++)
-                {
                     UiKit.AddIcon(ring.transform, k < stars ? "star" : "star_off", 46f, 0.5f, 0f, (k - 1) * 42f, -14f + (k == 1 ? -6f : 0f));
+                if (isHere)
+                {
+                    here = ring.rectTransform;
+                    // The conductor waits at the player's station, waving.
+                    Sprite wave = UiKit.Art("conductor_wave");
+                    if (wave != null)
+                    {
+                        Image guide = UiKit.MakeImage(ring.transform, "Conductor", wave, Color.white);
+                        guide.preserveAspect = true;
+                        UiKit.Place(guide.rectTransform, 0.5f, 1f, at.x > 0f ? -170f : 170f, 40f, 220f, 220f);
+                        guide.gameObject.AddComponent<Bob>().Height = 6f;
+                    }
                 }
             }
 
             string lineName = Loc.T(Chapters.Names[Mathf.Min(_levelsPage, Chapters.Names.Length - 1)]);
-            // Each line shows its own station; pages past the last line reuse the paintings in turn.
             int painting = Chapters.PaintingFor(_levelsPage);
-            _levelsBanner.sprite = UiKit.Art("chapter_" + (painting >= 0 ? painting : _levelsPage % ChapterPictures));
+            Sprite art = UiKit.Art("chapter_" + (painting >= 0 ? painting : _levelsPage % ChapterPictures));
+            _levelsBanner.sprite = art;
+            if (art != null) _levelsBannerFit.aspectRatio = art.rect.width / art.rect.height;
             _levelsBannerName.text = lineName;
             _levelsPageLabel.text = first + " - " + last;
+            UiKit.LabelOf(_levelsPlay).text = Loc.F("Level {0}", current);
             _levelsPrev.interactable = _levelsPage > 0;
             _levelsNext.interactable = _levelsPage < pages - 1;
+
+            // Scroll so the player's station (or the bottom of the line) sits low in the view.
+            Canvas.ForceUpdateCanvases();
+            float viewH = ((RectTransform)_levelsScroll.viewport).rect.height;
+            float contentH = _levelsGrid.sizeDelta.y;
+            float target = here != null ? here.anchoredPosition.y - viewH * 0.35f : 0f;
+            float maxScroll = Mathf.Max(0f, contentH - viewH);
+            _levelsScroll.StopMovement();
+            _levelsScroll.verticalNormalizedPosition = maxScroll > 0f ? Mathf.Clamp01(target / maxScroll) : 0f;
         }
 
         // ------------------------------------------------------------------ level intro
@@ -2472,6 +2673,8 @@ namespace MetroSort.Game
         {
             yield return null;   // the tutorial decides on the level's first frame whether it guides this level
             if (_app.Tutorial.IsGuiding || _app.States.Current != AppState.Playing) yield break;
+            // Hard and Super Hard levels announce themselves with a drum hit instead of the usual whoosh.
+            _app.Audio.Play(_app.Services.Levels.Get(levelId).Tier > 0 ? Sfx.HardLevel : Sfx.LevelIntro);
             RectTransform root = UiKit.Stretch(UiKit.MakeRect("LevelIntro", _root));
             _intro = root.gameObject;
             _flying.Add(_intro);
@@ -2807,14 +3010,15 @@ namespace MetroSort.Game
         /// <summary>Takes a life with the breaking-heart animation, then carries on.</summary>
         private void SpendLife(Action next)
         {
-            if (_app.Services.Lives.Lose(Now())) StartCoroutine(HeartBreak());
+            int level = _app.Game != null && _app.Game.Level != null ? _app.Game.Level.Id : 0;
+            if (_app.Services.Lives.Lose(Now(), level)) StartCoroutine(HeartBreak());
             next();
             Refresh();
         }
 
         private IEnumerator HeartBreak()
         {
-            _app.Audio.Play(Sfx.LevelFailed);
+            _app.Audio.Play(Sfx.HeartBreak);
             RectTransform holder = UiKit.Place(UiKit.MakeRect("HeartBreak", _root), 0.5f, 0.5f, 0f, 120f, 420f, 420f);
             _flying.Add(holder.gameObject);
             FlipBook flip = UiKit.MakeFlipBook(holder, "heart_break", 420f);
@@ -2993,11 +3197,13 @@ namespace MetroSort.Game
             bool ready = _app.Services.Economy.CanClaimDaily(EconomyManager.TodayNumber(now));
             _dailyButton.interactable = ready;
             Text label = UiKit.LabelOf(_dailyButton);
+            if (_dailyBadge != null) _dailyBadge.gameObject.SetActive(ready);
             if (ready) label.text = Loc.T("Daily Gift");
             else
             {
+                // On the bar the slot only has room for the clock.
                 TimeSpan left = now.Date.AddDays(1) - now;
-                label.text = Loc.F("Next gift\n{0:00}:{1:00}:{2:00}", (int)left.TotalHours, left.Minutes, left.Seconds);
+                label.text = string.Format("{0:00}:{1:00}:{2:00}", (int)left.TotalHours, left.Minutes, left.Seconds);
             }
             var bob = _dailyButton.GetComponent<Bob>();
             if (bob == null) bob = _dailyButton.gameObject.AddComponent<Bob>();
@@ -3064,54 +3270,75 @@ namespace MetroSort.Game
 
         private void ShowWin(LevelResult result)
         {
-            _winCoins.text = "+" + Loc.Number(result.CoinsAwarded);
-            // The chip fits the amount; the turning coin sits just left of it.
-            float textW = _winCoins.preferredWidth;
-            _winChip.rectTransform.sizeDelta = new Vector2(Mathf.Clamp(textW + 170f, 260f, 700f), 90f);
-            _winCoins.rectTransform.anchoredPosition = new Vector2(34f, 2f);
-            if (_winCoinSpin != null) ((RectTransform)_winCoinSpin.transform).anchoredPosition = new Vector2(34f - textW * 0.5f - 58f, 2f);
             foreach (GameObject stray in _flying) if (stray != null) Destroy(stray);
             _flying.Clear();
-            _winAdButton.gameObject.SetActive(_app.Services.AdsCoordinator.IsRewardedReady);
-            LayoutWinActions();
-            ShowWinPromo(result.LevelId);
             StopAllCoroutines();
             // Stopped coroutines leave no one to finish the boarded count or the bar bump: settle them here.
             _collecting = 0;
             _boardedShown = _boardedTarget;
             ShowProgress();
             if (_hudTrack != null) _hudTrack.localScale = Vector3.one;
-            // A star chest about to open has already paid: hold its coins back on the counter until it opens.
-            _coinDisplay = result.ChestCoins > 0 && !GameSettings.ReducedMotion ? Mathf.Max(0, _app.Services.Economy.Coins - result.ChestCoins) : -1;
+
+            _winReward = result.CoinsAwarded;
+            _winTitle.text = Loc.T(result.Stars >= 3 ? "Amazing!" : result.Stars == 2 ? "Great!" : "Good!");
+            UiKit.LabelOf(_winNext).text = _app.Services.Levels.Has(result.LevelId + 1)
+                ? Loc.F("Level {0}", result.LevelId + 1) : Loc.T("Continue");
+            _winAdButton.gameObject.SetActive(false);
+            ShowWinPromo(result.LevelId);
+            // The counter and the home button sit where the level's top bar has them.
+            if (_hudCoins != null)
+            {
+                RectTransform hudPill = (RectTransform)_hudCoins.transform.parent;
+                _winBankHolder.position = hudPill.position;
+                Vector3 home = _winHome.transform.position;
+                _winHome.transform.position = new Vector3(home.x, hudPill.position.y, home.z);
+            }
+            // The level's coins (and a star chest about to open) are paid already: the counter holds them back
+            // until they land.
+            int pending = result.CoinsAwarded + result.ChestCoins;
+            _coinDisplay = GameSettings.ReducedMotion ? -1 : Mathf.Max(0, _app.Services.Economy.Coins - pending);
             Refresh();
             ShowChest(result.ChestBefore);
-            StartCoroutine(PopStars(result));
+            StartCoroutine(Celebrate(result));
+        }
+
+        /// <summary>Sets the amount on the reward chip, which fits it with the turning coin just left of it.</summary>
+        private void SetWinCoins(int amount)
+        {
+            _winCoins.text = "+" + Loc.Number(amount);
+            float textW = _winCoins.preferredWidth;
+            _winChip.rectTransform.sizeDelta = new Vector2(Mathf.Clamp(textW + 190f, 280f, 720f), 104f);
+            _winCoins.rectTransform.anchoredPosition = new Vector2(34f, 2f);
+            if (_winCoinSpin != null) ((RectTransform)_winCoinSpin.transform).anchoredPosition = new Vector2(34f - textW * 0.5f - 64f, 2f);
         }
 
         private int ChestSize { get { return Mathf.Max(1, _app.Services.Config.StarChestStars); } }
+
+        /// <summary>Width of the star chest bar's fill for a number of stars.</summary>
+        private float ChestFillWidth(int stars)
+        {
+            return Mathf.Lerp(54f, ChestTrackWidth, Mathf.Clamp01((float)stars / ChestSize));
+        }
 
         private void ShowChest(int stars)
         {
             int size = ChestSize;
             stars = Mathf.Clamp(stars, 0, size);
-            for (int i = 0; i < _chestStars.Length; i++)
-            {
-                bool on = i < stars;
-                _chestStars[i].sprite = UiKit.Icon(on ? "star" : "star_off");
-                _chestStars[i].color = on ? Color.white : new Color(1f, 1f, 1f, 0.45f);
-                _chestStars[i].rectTransform.localScale = Vector3.one;
-            }
+            _chestFill.gameObject.SetActive(stars > 0);
+            _chestFill.sizeDelta = new Vector2(ChestFillWidth(stars), _chestFill.sizeDelta.y);
+            _chestCount.text = stars >= size ? Loc.T("Ready to open!") : stars + "/" + size;
             _chestPrize.text = "+" + Loc.Number(_app.Services.Config.StarChestCoins);
-            _chestNote.text = stars >= size ? Loc.T("Ready to open!") : Loc.F("{0} more stars to open", size - stars);
-            _chestIdle.Ready = stars >= size;
+            // One star from full, the chest starts rattling to say so.
+            _chestIdle.Ready = size - stars <= 1;
             _chestIdle.enabled = true;
             _chestIcon.localRotation = Quaternion.identity;
             _chestIcon.localScale = Vector3.one;
+            _chestStar.localScale = Vector3.one;
         }
 
         /// <summary>
-        /// The level's new stars leave the big win stars one by one and fly into the star chest bar. A full bar
-        /// shakes the chest, which then opens in the reward reveal and pays its coins.
+        /// The level's new stars leave the big win stars one by one and fly to the tip of the star chest bar. A full
+        /// bar shakes the chest, which then opens in the reward reveal and pays its coins.
         /// </summary>
         private IEnumerator FillChest(LevelResult result)
         {
@@ -3127,12 +3354,12 @@ namespace MetroSort.Game
                 Image star = Floating("star", from, 96f);
                 RectTransform rt = star.rectTransform;
                 Vector3 control = from + new Vector3(160f, 160f, 0f) * unit;
-                int slot = Mathf.Clamp(shown, 0, _chestStars.Length - 1);
+                float tipX = _chestTrack.rect.xMin + 6f + ChestFillWidth(Mathf.Min(shown + 1, size)) - 20f;
                 _app.Audio.Play(Sfx.Select);
                 for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / 0.5f)
                 {
                     if (rt == null) yield break;
-                    Vector3 to = _chestStars[slot].rectTransform.position;
+                    Vector3 to = _chestTrack.TransformPoint(new Vector3(tipX, 0f, 0f));
                     float e = Ease.Smooth(t);
                     rt.position = Vector3.Lerp(Vector3.Lerp(from, control, e), Vector3.Lerp(control, to, e), e);
                     rt.localScale = Vector3.one * Mathf.Lerp(1f, 0.55f, e);
@@ -3140,17 +3367,21 @@ namespace MetroSort.Game
                     yield return null;
                 }
                 if (rt != null) Destroy(rt.gameObject);
+                // The fill grows to its new length rather than jumping.
+                float w0 = ChestFillWidth(shown);
                 shown++;
                 ShowChest(Mathf.Min(shown, size));
                 _app.Audio.Play(Sfx.CoinTick);
                 Haptics.Tap();
-                RectTransform landed = _chestStars[slot].rectTransform;
+                float w1 = ChestFillWidth(Mathf.Min(shown, size));
                 for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / 0.26f)
                 {
-                    landed.localScale = Vector3.one * (1f + 0.6f * Mathf.Sin(t * Mathf.PI) * (1f - 0.5f * t));
+                    _chestFill.sizeDelta = new Vector2(Mathf.Lerp(w0, w1, Ease.OutCubic(t)), _chestFill.sizeDelta.y);
+                    _chestStar.localScale = Vector3.one * (1f + 0.45f * Mathf.Sin(t * Mathf.PI));
                     yield return null;
                 }
-                landed.localScale = Vector3.one;
+                _chestFill.sizeDelta = new Vector2(w1, _chestFill.sizeDelta.y);
+                _chestStar.localScale = Vector3.one;
             }
             if (result.ChestCoins <= 0) yield break;
             if (_app.States.Current != AppState.LevelComplete) { _coinDisplay = -1; Refresh(); yield break; }
@@ -3177,44 +3408,157 @@ namespace MetroSort.Game
             ShowChest(shown - size);
         }
 
-        private IEnumerator PopStars(LevelResult result)
+        /// <summary>
+        /// The win screen's show: the ribbon and the conductor pop in under confetti, the earned stars stamp down one
+        /// by one, the reward counts up and flies to the counter, the chest bar fills, and the video offer to double
+        /// the reward pops up last.
+        /// </summary>
+        private IEnumerator Celebrate(LevelResult result)
         {
             int earned = result.Stars;
             for (int i = 0; i < 3; i++)
             {
-                bool spin = i < earned && _winStarSpins[i] != null;
-                _winStars[i].sprite = UiKit.Icon(i < earned ? "star" : "star_off");
-                // Image.enabled rather than SetActive: the 3D star is a child of the flat one.
-                _winStars[i].enabled = !spin;
-                if (_winStarSpins[i] != null) _winStarSpins[i].gameObject.SetActive(spin);
-                _winStars[i].rectTransform.localScale = GameSettings.ReducedMotion ? Vector3.one : Vector3.zero;
+                _winStars[i].sprite = UiKit.Icon("star_off");
+                _winStars[i].color = new Color(1f, 1f, 1f, 0.55f);
+                _winStars[i].enabled = true;
+                if (_winStarSpins[i] != null) _winStarSpins[i].gameObject.SetActive(false);
+                _winStars[i].rectTransform.localScale = Vector3.one;
             }
             if (GameSettings.ReducedMotion)
             {
-                // No flights: show where the chest ended up and say so if it opened.
+                for (int i = 0; i < earned; i++) LandStar(i);
+                SetWinCoins(_winReward);
                 int after = result.ChestBefore + result.NewStars;
                 ShowChest(result.ChestCoins > 0 ? after - ChestSize : after);
                 if (result.ChestCoins > 0) { _app.Audio.Play(Sfx.Coins); Toast(Loc.T("Star chest opened!")); }
+                ShowDoubleOffer();
                 yield break;
             }
-            for (int i = 0; i < 3; i++)
+            SetWinCoins(0);
+            _winRibbon.localScale = Vector3.zero;
+            _winHero.localScale = Vector3.zero;
+            StartCoroutine(Sparkles(_winStage, new Vector2(0f, WinHeroY + 80f), true));
+            for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / 0.35f)
             {
-                if (i < earned)
+                _winHero.localScale = Vector3.one * Ease.OutBack(t);
+                _winRibbon.localScale = Vector3.one * Ease.OutBack(Mathf.Clamp01(t * 1.4f - 0.2f));
+                yield return null;
+            }
+            _winHero.localScale = Vector3.one;
+            _winRibbon.localScale = Vector3.one;
+
+            // Each earned star drops from big onto its slot with a stamp, a sparkle burst and a little shake.
+            for (int i = 0; i < earned && i < 3; i++)
+            {
+                yield return new WaitForSecondsRealtime(0.08f);
+                RectTransform rt = _winStars[i].rectTransform;
+                LandStar(i);
+                for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / 0.18f)
                 {
-                    _app.Audio.Play(Sfx.Star);
-                    _app.Audio.Play(Sfx.StarStamp);
-                    if (_winStarSpins[i] != null) _winStarSpins[i].Spin(2f);
-                    StartCoroutine(StarBurst(_winStars[i].rectTransform.position));
-                }
-                for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / 0.22f)
-                {
-                    _winStars[i].rectTransform.localScale = Vector3.one * Ease.OutBack(t);
+                    rt.localScale = Vector3.one * Mathf.Lerp(2.4f, 1f, Ease.InCubic(t));
                     yield return null;
                 }
-                _winStars[i].rectTransform.localScale = Vector3.one;
+                _app.Audio.Play(Sfx.Star);
+                _app.Audio.Play(Sfx.StarStamp);
+                Haptics.Tap();
+                if (_winStarSpins[i] != null) _winStarSpins[i].Spin(2f);
+                StartCoroutine(StarBurst(rt.position));
+                for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / 0.16f)
+                {
+                    float wave = Mathf.Sin(t * Mathf.PI);
+                    rt.localScale = new Vector3(1f + 0.14f * wave, 1f - 0.10f * wave, 1f);
+                    _winStage.anchoredPosition = new Vector2(Mathf.Sin(t * Mathf.PI * 6f) * 7f * (1f - t), 0f);
+                    yield return null;
+                }
+                rt.localScale = Vector3.one;
+                _winStage.anchoredPosition = Vector2.zero;
             }
+
+            // The reward counts up on its chip, then flies coin by coin to the counter.
+            yield return CountWinCoins(0, _winReward, 0.55f);
+            if (_app.States.Current != AppState.LevelComplete) { _coinDisplay = -1; Refresh(); yield break; }
+            yield return FlyCoins(_winReward);
+            _coinDisplay = result.ChestCoins > 0 ? Mathf.Max(0, _app.Services.Economy.Coins - result.ChestCoins) : -1;
+            Refresh();
             if (result.NewStars > 0) yield return FillChest(result);
-            yield return FlyCoins();
+            if (_app.States.Current != AppState.LevelComplete) yield break;
+            ShowDoubleOffer();
+        }
+
+        /// <summary>An earned star: the turning 3D one where its sheet exists, else the flat gold star.</summary>
+        private void LandStar(int i)
+        {
+            bool spin = _winStarSpins[i] != null;
+            _winStars[i].sprite = UiKit.Icon("star");
+            _winStars[i].color = Color.white;
+            // Image.enabled rather than SetActive: the 3D star is a child of the flat one.
+            _winStars[i].enabled = !spin;
+            if (spin) _winStarSpins[i].gameObject.SetActive(true);
+        }
+
+        private IEnumerator CountWinCoins(int from, int to, float seconds)
+        {
+            int last = from;
+            for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / seconds)
+            {
+                int value = Mathf.RoundToInt(Mathf.Lerp(from, to, Ease.OutCubic(t)));
+                if (value != last)
+                {
+                    SetWinCoins(value);
+                    if (Time.frameCount % 3 == 0) _app.Audio.Play(Sfx.CoinTick);
+                    last = value;
+                }
+                _winChip.rectTransform.localScale = Vector3.one * (1f + 0.06f * Mathf.Sin(t * Mathf.PI));
+                yield return null;
+            }
+            SetWinCoins(to);
+            _winChip.rectTransform.localScale = Vector3.one;
+        }
+
+        /// <summary>The video offer to double the level's coins pops up once the show is over, if a video is ready.</summary>
+        private void ShowDoubleOffer()
+        {
+            if (_winReward <= 0 || !_app.Services.AdsCoordinator.IsRewardedReady) return;
+            _winDoubleAmount.text = "+" + Loc.Number(_winReward * 2);
+            _winAdButton.gameObject.SetActive(true);
+            StartCoroutine(PopUp(_winAdButton.transform, 0.3f));
+        }
+
+        private static IEnumerator PopUp(Transform target, float seconds)
+        {
+            for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / seconds)
+            {
+                if (target == null) yield break;
+                target.localScale = Vector3.one * Ease.OutBack(t);
+                yield return null;
+            }
+            if (target != null) target.localScale = Vector3.one;
+        }
+
+        /// <summary>A watched video pays the level's coins once more; the chip counts up to the doubled amount.</summary>
+        private void OnDoubleReward()
+        {
+            int extra = _winReward;
+            if (extra <= 0) return;
+            _app.Services.AdsCoordinator.RequestRewarded(() => _app.Services.Economy.AddCoins(extra), ok =>
+            {
+                if (!ok) { Toast("No ad available right now"); return; }
+                _winAdButton.gameObject.SetActive(false);
+                if (!isActiveAndEnabled || _app.States.Current != AppState.LevelComplete) { Refresh(); return; }
+                StartCoroutine(DoubleRoutine(extra));
+            });
+        }
+
+        private IEnumerator DoubleRoutine(int extra)
+        {
+            _coinDisplay = Mathf.Max(0, _app.Services.Economy.Coins - extra);
+            Refresh();
+            _app.Audio.Play(Sfx.Coins);
+            yield return CountWinCoins(_winReward, _winReward + extra, 0.5f);
+            _winReward += extra;
+            yield return FlyCoins(extra);
+            _coinDisplay = -1;
+            Refresh();
         }
 
         private readonly System.Collections.Generic.List<GameObject> _flying = new System.Collections.Generic.List<GameObject>();
@@ -3268,20 +3612,24 @@ namespace MetroSort.Game
             foreach (Image piece in pieces) if (piece != null) Destroy(piece.gameObject);
         }
 
-        /// <summary>The level reward flies from the win card up to the coin counter.</summary>
-        private IEnumerator FlyCoins()
+        /// <summary>Coins fly from the reward chip up to the win screen's counter, which counts up as they land.</summary>
+        private IEnumerator FlyCoins(int amount)
         {
             const int count = 9;
             float unit = _root.lossyScale.x;
             Vector3 from = _winCoins.rectTransform.position;
-            RectTransform pill = (RectTransform)_hudCoins.transform.parent;
-            Vector3 to = pill.position + new Vector3(-pill.rect.width * 0.5f * unit, 0f, 0f);
+            Vector3 to = _winBankHolder.position + new Vector3(-_winBankHolder.rect.width * 0.36f * unit, 0f, 0f);
             _app.Audio.Play(Sfx.Coins);
-            for (int i = 0; i < count; i++) StartCoroutine(FlyCoin(from, to, i * 0.06f, unit));
-            yield return new WaitForSecondsRealtime(0.55f + count * 0.06f);
+            for (int i = 0; i < count; i++)
+            {
+                // The amount is shared out over the coins, the remainder on the first ones.
+                int share = amount / count + (i < amount % count ? 1 : 0);
+                StartCoroutine(FlyCoin(from, to, i * 0.06f, unit, share));
+            }
+            yield return new WaitForSecondsRealtime(0.7f + count * 0.06f);
         }
 
-        private IEnumerator FlyCoin(Vector3 from, Vector3 to, float delay, float unit)
+        private IEnumerator FlyCoin(Vector3 from, Vector3 to, float delay, float unit, int share)
         {
             RectTransform coinRect = FloatingCoin(from, 78f);
             GameObject coin = coinRect.gameObject;
@@ -3307,7 +3655,12 @@ namespace MetroSort.Game
             Destroy(coin.gameObject);
             _app.Audio.Play(Sfx.CoinTick);
             Haptics.Tap();
-            RectTransform pill = (RectTransform)_hudCoins.transform.parent;
+            if (_coinDisplay >= 0)
+            {
+                _coinDisplay = Mathf.Min(_coinDisplay + share, _app.Services.Economy.Coins);
+                _winBank.text = Loc.Number(_coinDisplay);
+            }
+            RectTransform pill = _winBankHolder;
             for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / 0.12f)
             {
                 pill.localScale = Vector3.one * (1f + Mathf.Sin(t * Mathf.PI) * 0.12f);

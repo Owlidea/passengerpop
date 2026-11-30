@@ -11,6 +11,8 @@ namespace MetroSort.Game
         public static bool ReducedMotion;
         public static bool FastTrains;
         public static bool AssistedMode = true;
+        /// <summary>Short vibration pulses on taps and wins (Android).</summary>
+        public static bool Vibration = true;
     }
 
     public static class Palette

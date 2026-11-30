@@ -350,8 +350,11 @@ namespace MetroSort.Game
         /// <summary>Full-screen dimmer with a centred white card whose height follows its content.</summary>
         public static GameObject Modal(Transform parent, string name, string title, out RectTransform content)
         {
-            Image dim = MakeImage(parent, name, null, new Color(0.03f, 0.06f, 0.16f, 0.72f), true);
+            Image dim = MakeImage(parent, name, null, new Color(0f, 0f, 0f, 0f), true);
             Stretch(dim.rectTransform);
+            // The shade runs on past the safe area, over the notch strip and the home bar.
+            Image shade = MakeImage(dim.transform, "Shade", null, new Color(0.03f, 0.06f, 0.16f, 0.72f));
+            Stretch(shade.rectTransform, -400f, -400f, -400f, -400f);
             // The gold-framed sky-blue panel of the shop and settings (UiPremium).
             Image card = MakeImage(dim.transform, "Card", UiPremium.Panel, Color.white, true);
             card.pixelsPerUnitMultiplier = 0.8f;

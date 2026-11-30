@@ -28,7 +28,9 @@ namespace MetroSort.Economy
         public int InterstitialEveryNLevels = 3;
         /// <summary>Lives: the most a player can hold, how long one takes to come back, and the coin price of a full refill.</summary>
         public int MaxLives = 5;
-        public int LifeRefillSeconds = 30 * 60;
+        public int LifeRefillSeconds = 20 * 60;
+        /// <summary>Losing or leaving a level up to this one costs no life: new players learn without being stopped.</summary>
+        public int LivesFreeUntilLevel = 15;
         public int LivesRefillCost = 200;
         /// <summary>Unlimited lives: a stretch of time in which a lost level costs nothing (offer price in coins).</summary>
         public int UnlimitedLivesSeconds = 60 * 60;

@@ -200,7 +200,7 @@ namespace MetroSort.Game
 
     /// <summary>
     /// Short vibration pulses on touch devices. Android only for now: iOS needs a native plugin for light taps
-    /// (its built-in vibration is a long buzz), so calls are silent there. Off when Reduced Motion is on.
+    /// (its built-in vibration is a long buzz), so calls are silent there. Off when the player turns vibration off.
     /// </summary>
     public static class Haptics
     {
@@ -217,7 +217,7 @@ namespace MetroSort.Game
 
         private static void Buzz(long milliseconds)
         {
-            if (GameSettings.ReducedMotion || _failed) return;
+            if (!GameSettings.Vibration || _failed) return;
             try
             {
                 if (_vibrator == null)

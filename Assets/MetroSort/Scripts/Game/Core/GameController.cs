@@ -283,7 +283,8 @@ namespace MetroSort.Game
             if (result == BoosterUseResult.Used)
             {
                 _assists++;
-                _app.Audio.Play(Sfx.Booster);
+                // Undo, hint and the extra platform each have a sound of their own; shuffle keeps the general one.
+                _app.Audio.Play(type == BoosterType.Undo ? Sfx.Undo : type == BoosterType.Hint ? Sfx.Hint : type == BoosterType.ExtraPlatform ? Sfx.PlatformAdd : Sfx.Booster);
                 var p = new Dictionary<string, object>();
                 p["booster"] = type.ToString();
                 // Used from the "station jammed" screen: the player paid to carry on instead of starting over.

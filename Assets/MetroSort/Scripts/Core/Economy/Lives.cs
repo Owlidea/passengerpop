@@ -78,9 +78,16 @@ namespace MetroSort.Economy
             return Math.Max(0, due - now);
         }
 
-        /// <summary>Takes one life (a lost or abandoned level). Returns false when there was none to take.</summary>
-        public bool Lose(long now)
+        /// <summary>True when losing this level costs no life (the early levels).</summary>
+        public bool IsFreeLevel(int levelId) { return levelId > 0 && levelId <= _config.LivesFreeUntilLevel; }
+
+        /// <summary>
+        /// Takes one life (a lost or abandoned level). Returns false when there was none to take, and for the early
+        /// levels, which cost nothing (levelId 0: unknown level, always costs).
+        /// </summary>
+        public bool Lose(long now, int levelId = 0)
         {
+            if (IsFreeLevel(levelId)) return false;
             Regenerate(now);
             SaveData d = _save.Data;
             if (IsUnlimited(now) || d.Lives <= 0) return false;

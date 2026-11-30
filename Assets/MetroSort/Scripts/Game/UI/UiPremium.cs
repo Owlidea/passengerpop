@@ -311,8 +311,11 @@ namespace MetroSort.Game
         /// </summary>
         public static GameObject Modal(Transform parent, string name, string title, float width, float height, UnityAction onClose, out RectTransform body)
         {
-            Image dim = UiKit.MakeImage(parent, name, null, new Color(0.03f, 0.06f, 0.16f, 0.72f), true);
+            Image dim = UiKit.MakeImage(parent, name, null, new Color(0f, 0f, 0f, 0f), true);
             UiKit.Stretch(dim.rectTransform);
+            // The shade runs on past the safe area, over the notch strip and the home bar.
+            Image shade = UiKit.MakeImage(dim.transform, "Shade", null, new Color(0.03f, 0.06f, 0.16f, 0.72f));
+            UiKit.Stretch(shade.rectTransform, -400f, -400f, -400f, -400f);
             Image panel = UiKit.MakeImage(dim.transform, "Panel", Panel, Color.white, true);
             panel.pixelsPerUnitMultiplier = 0.8f;
             UiKit.Place(panel.rectTransform, 0.5f, 0.5f, 0f, -30f, width, height);

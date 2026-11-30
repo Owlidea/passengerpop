@@ -20,6 +20,7 @@ namespace MetroSort.Persistence
         public bool AssistedMode = true;
         public bool ReducedMotion;
         public bool FastTrains;
+        public bool Vibration = true;
         public List<string> TutorialsDone = new List<string>();
         public List<string> Achievements = new List<string>();
         public int LastDailyClaimDay = -1;
@@ -65,6 +66,7 @@ namespace MetroSort.Persistence
             root["assistedMode"] = AssistedMode;
             root["reducedMotion"] = ReducedMotion;
             root["fastTrains"] = FastTrains;
+            root["vibration"] = Vibration;
             root["tutorialsDone"] = ToObjects(TutorialsDone);
             root["achievements"] = ToObjects(Achievements);
             root["lastDailyClaimDay"] = LastDailyClaimDay;
@@ -108,6 +110,7 @@ namespace MetroSort.Persistence
             d.AssistedMode = JsonRead.Bool(root, "assistedMode", true);
             d.ReducedMotion = JsonRead.Bool(root, "reducedMotion", false);
             d.FastTrains = JsonRead.Bool(root, "fastTrains", false);
+            d.Vibration = JsonRead.Bool(root, "vibration", true);
             d.TutorialsDone = ToStrings(JsonRead.List(root, "tutorialsDone"));
             d.Achievements = ToStrings(JsonRead.List(root, "achievements"));
             d.LastDailyClaimDay = JsonRead.Int(root, "lastDailyClaimDay", -1);

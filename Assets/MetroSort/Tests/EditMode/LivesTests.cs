@@ -100,5 +100,16 @@ namespace MetroSort.Tests
             Assert.AreEqual(_config.MaxLives - 2, lives.Count(T0 + 61));
             Assert.AreEqual(_config.LifeRefillSeconds - 61, lives.SecondsToNext(T0 + 61));
         }
+
+        [Test]
+        public void EarlyLevels_CostNoLife()
+        {
+            int before = _lives.Count(T0);
+            Assert.IsFalse(_lives.Lose(T0, 1));
+            Assert.IsFalse(_lives.Lose(T0, _config.LivesFreeUntilLevel));
+            Assert.AreEqual(before, _lives.Count(T0));
+            Assert.IsTrue(_lives.Lose(T0, _config.LivesFreeUntilLevel + 1));
+            Assert.AreEqual(before - 1, _lives.Count(T0));
+        }
     }
 }

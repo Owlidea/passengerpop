@@ -38,7 +38,7 @@
       "icon": "https://stagfunny.com/games/passenger-pop/icon.png",
       "page": "https://stagfunny.com/games/passenger-pop/",
       "color": "#FFC53D",
-      "ios": null,
+      "ios": "https://apps.apple.com/app/id6837832062",
       "android": "https://play.google.com/store/apps/details?id=com.owlidea.metrosort"
     },
     {
@@ -74,10 +74,42 @@
         "fr": "Place les blocs, fais éclater les mots.",
         "pt": "Encaixe os blocos, estoure as palavras."
       },
-      "status": "coming-soon",
+      "status": "live",
       "icon": "https://stagfunny.com/games/harf-kombo/icon.png",
       "page": "https://stagfunny.com/games/harf-kombo/",
       "color": "#4CC3BA",
+      "ios": "https://apps.apple.com/app/id6835361847",
+      "android": "https://play.google.com/store/apps/details?id=com.owlidea.harftas"
+    },
+    {
+      "slug": "cratepop",
+      "name": {
+        "en": "Cargo Pop"
+      },
+      "tagline": {
+        "en": "Pack fruit crates and send the trucks on their way.",
+        "tr": "Meyve kasalarını yerleştir, kamyonları uğurla."
+      },
+      "status": "live",
+      "icon": "https://stagfunny.com/games/cratepop/icon.png",
+      "page": "https://stagfunny.com/games/cratepop/",
+      "color": "#9E3B15",
+      "ios": null,
+      "android": "https://play.google.com/store/apps/details?id=com.owlidea.cargopop"
+    },
+    {
+      "slug": "liman-vardiyasi",
+      "name": {
+        "en": "Cargo Pop"
+      },
+      "tagline": {
+        "en": "Sort containers and load the ships in order.",
+        "tr": "Konteynerleri ayır, gemileri sırayla yükle."
+      },
+      "status": "coming-soon",
+      "icon": "https://stagfunny.com/games/liman-vardiyasi/icon.png",
+      "page": "https://stagfunny.com/games/liman-vardiyasi/",
+      "color": "#116378",
       "ios": null,
       "android": null
     }

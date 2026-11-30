@@ -68,8 +68,13 @@ namespace MetroSort.Game
             Services = GameServices.Create(store);
             SaveData data = Services.Save.Data;
             GameSettings.AssistedMode = data.AssistedMode;
-            GameSettings.ReducedMotion = data.ReducedMotion;
-            GameSettings.FastTrains = data.FastTrains;
+            // Reduced motion and fast trains are no longer offered in Settings (2026-11-30): saves that had them
+            // on play with the full animation at normal speed again.
+            data.ReducedMotion = false;
+            data.FastTrains = false;
+            GameSettings.ReducedMotion = false;
+            GameSettings.FastTrains = false;
+            GameSettings.Vibration = data.Vibration;
             Loc.Init(data.Language);
             States = new GameStateManager();
 

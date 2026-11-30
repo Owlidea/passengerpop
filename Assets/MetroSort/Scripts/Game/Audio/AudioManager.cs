@@ -13,7 +13,8 @@ namespace MetroSort.Game
         // Synthesised musical note for the boarding chain (pitched per passenger).
         Board,
         // Popups opening and closing (UiKit.PopIn; Tools/art/ui_sfx.py).
-        PopupOpen, PopupClose
+        PopupOpen, PopupClose,
+        LevelIntro, HardLevel, HeartBreak, Undo, Hint, PlatformAdd
     }
 
     /// <summary>
@@ -34,7 +35,8 @@ namespace MetroSort.Game
             "win_jingle", "level_failed", "coins_drop", "booster", "achievement", "star_collect", "crowd_yay", "coin_tick",
             "bench_sit", "gate_flap", "barrier", "board_flip", "chest_open", "mascot_pop", "mystery_reveal", "star_stamp",
             null,
-            "popup_open", "popup_close"
+            "popup_open", "popup_close",
+            "level_intro", "hard_level", "heart_break", "undo", "hint", "platform_add"
         };
 
         // The mix, indexed by the Sfx enum: the loudness (dBFS of the loudest 50 ms) every clip is brought to when
@@ -46,7 +48,8 @@ namespace MetroSort.Game
             -14f, -16f, -18f, -17f, -16f, -17f, -20f, -24f,
             -20f, -21f, -21f, -22f, -16f, -19f, -18f, -16f,
             -19f,
-            -24f, -26f
+            -24f, -26f,
+            -19f, -17f, -19f, -20f, -20f, -19f
         };
 
         // How much each play may wander in pitch (fraction) so repeated sounds never sound copy-pasted. Music-like
@@ -57,7 +60,8 @@ namespace MetroSort.Game
             0f, 0f, 0.04f, 0.02f, 0f, 0.03f, 0.04f, 0.05f,
             0.07f, 0.05f, 0.04f, 0.03f, 0f, 0.05f, 0.02f, 0.03f,
             0f,
-            0.04f, 0.04f
+            0.04f, 0.04f,
+            0f, 0f, 0.02f, 0.03f, 0.03f, 0.04f
         };
 
         // Clips with alternative takes in Resources/Audio (<file>_b, <file>_c): picked in turn, never twice in a row.
