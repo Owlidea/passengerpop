@@ -33,17 +33,14 @@ namespace MetroSort.Game
         private GameObject _menuBackdrop, _menu, _hud, _settings, _win, _lose, _shop, _levels, _tutorialBanner;
         private Text _menuCoins, _menuLevel, _hudCoins, _hudTitle, _hudProgress, _tutorialText, _toastText;
         private Text _winCoins, _loseTitle, _loseReason, _shopCoins;
-        private Button _dailyButton, _winAdButton, _loseUndo, _loseContinue, _loseAd, _loseHome, _removeAdsButton;
+        private Button _dailyButton, _winAdButton, _loseContinue, _loseAd, _loseHome, _removeAdsButton;
         private Text _loseLeft, _losePrice;
         // Coin pack buy buttons by product id: their labels follow the store's own prices (StoreCatalog.PricesChanged).
         private readonly Dictionary<string, Button> _priceButtons = new Dictionary<string, Button>();
         private GameObject _losePriceCoin;
-        private Text _loseUndoBadge;
-        private Image _loseUndoDot;
         private RectTransform _loseRetry, _loseOffers, _loseActions;
         private GameObject _loseLifeTag, _loseLifeNote;
         private Image _losePanel;
-        private const float LosePanelTop = 560f;
         // Pause card (separate from settings): level, progress, resume / restart / menu and quick sound toggles.
         private GameObject _pause;
         private Text _pauseLevel, _pauseProgress;
@@ -980,6 +977,7 @@ namespace MetroSort.Game
                 int inRow = Mathf.Min(3, languages.Length - row * 3);
                 float x = (col - (inRow - 1) * 0.5f) * (LangW + 18f);
                 Button b = Btn(body, "", current ? UiPremium.Green : UiPremium.Blue, () => PickLanguage(language), LangW, LangH, 34);
+                ArtButton(b, current ? "btn_green" : "btn_blue");
                 UiKit.Place((RectTransform)b.transform, 0.5f, 1f, x, -76f - row * (LangH + 16f), LangW, LangH);
                 // Set after creation: labels made through UiKit are translated, a language's own name must not be.
                 UiKit.LabelOf(b).text = Loc.NativeName(language);
@@ -1035,6 +1033,8 @@ namespace MetroSort.Game
             RectTransform links = UiKit.Place(UiKit.MakeRect("Links", body), 0.5f, 1f, 0f, y - 126f, 860f, 100f);
             _linksRow = links.gameObject;
             _privacyButton = Btn(links, "Privacy", UiPremium.DeepBlue, OpenPrivacy, 620f, 100f, 38);
+            ArtButton(_restoreButton, "btn_blue");
+            ArtButton(_privacyButton, "btn_blue");
             UiKit.Place((RectTransform)_privacyButton.transform, 0.5f, 0.5f, 0f, 0f, 620f, 100f);
             _settingsMenuHeight = 118f + 34f - (y - 126f - 100f) + 40f;
             _settingsGameHeight = 118f + 34f - y + 30f;
@@ -1731,19 +1731,20 @@ namespace MetroSort.Game
             return new Vector2(Mathf.Sin(index * 0.85f) * 270f, MapFoot + index * MapStep);
         }
 
-        // The win screen is a celebration, not a card: these are its rows, in canvas units from the screen centre.
-        private const float WinRibbonY = 615f, WinStarsY = 420f, WinHeroY = 135f, WinCoinsY = -130f, WinChestY = -295f,
-            WinDoubleY = -475f, WinNextY = -655f, WinPromoY = -820f, ChestTrackWidth = 600f;
+        // The win card's rows, measured down from its top edge, and the star chest bar's length.
+        private const float WinPlateY = 222f, WinStarsY = 360f, WinHeroY = 600f, WinCoinsY = 800f, WinChestY = 930f,
+            WinDoubleY = 1075f, WinNextY = 1215f, WinPromoY = 1385f, ChestTrackWidth = 520f;
 
-        private RectTransform _winStage, _winRibbon, _winHero, _winBankHolder, _chestTrack, _chestFill, _chestStar;
+        private RectTransform _winStage, _winCard, _winRibbon, _winHero, _winBankHolder, _chestTrack, _chestFill, _chestStar;
         private Text _winTitle, _winBank, _winDoubleAmount, _chestCount;
         private Button _winNext;
         private int _winReward;
 
         private void BuildWin()
         {
-            // The station dims, the cheering conductor stands in a burst of golden light, the stars stamp down one by
-            // one, the reward counts up and flies to the counter, and the next level is the one big button.
+            // A sunny station hall in a gold frame (Art/win_frame, from MetroSort-Media/Gorseller/kazanma-cerceve.png)
+            // with golden light bursting behind it: the title on a green plaque, the stars under it, the cheering
+            // conductor on the lit platform, the reward on the navy plaque, then the chest bar and the buttons.
             Image dim = UiKit.MakeImage(_root, "LevelComplete", null, new Color(0f, 0f, 0f, 0f), true);
             UiKit.Stretch(dim.rectTransform);
             Image shade = UiKit.MakeImage(dim.transform, "Dim", null, new Color(0.02f, 0.05f, 0.15f, 0.88f));
@@ -1753,19 +1754,41 @@ namespace MetroSort.Game
             RectTransform stage = _winStage;
             Color clear = new Color(1f, 1f, 1f, 0f);
 
-            // The light: soft turning rays under the painted golden burst (Art/win_glow, made from
-            // MetroSort-Media/Gorseller/kazanma-isik.png with its brightness as alpha), turning the other way.
-            UiPremium.Rays(stage, 1300f, 0f, WinHeroY, 0.30f);
+            // The golden burst (Art/win_glow, from kazanma-isik.png) and rays turn behind the card's top.
+            UiPremium.Rays(stage, 1500f, 0f, 420f, 0.30f);
             Sprite glowArt = UiKit.Art("win_glow");
             if (glowArt != null)
             {
                 Image glow = UiKit.MakeImage(stage, "Glow", glowArt, Color.white);
                 glow.preserveAspect = true;
-                UiKit.Place(glow.rectTransform, 0.5f, 0.5f, 0f, WinHeroY, 1180f, 1180f);
+                UiKit.Place(glow.rectTransform, 0.5f, 0.5f, 0f, 420f, 1400f, 1400f);
                 glow.gameObject.AddComponent<Spin>().DegreesPerSecond = -6f;
             }
+
+            Sprite frame = UiKit.Art("win_frame");
+            Image panel = UiKit.MakeImage(stage, "Panel", frame != null ? frame : UiPremium.Panel, Color.white, true);
+            panel.type = Image.Type.Sliced;
+            panel.pixelsPerUnitMultiplier = frame != null ? frame.rect.width / LoseCardWidth : 0.8f;
+            _winCard = UiKit.Place(panel.rectTransform, 0.5f, 0.5f, 0f, 0f, LoseCardWidth, 1480f);
+            var panelShadow = panel.gameObject.AddComponent<Shadow>();
+            panelShadow.effectColor = new Color(0f, 0f, 0.05f, 0.5f);
+            panelShadow.effectDistance = new Vector2(0f, -18f);
+            Transform card = _winCard;
+
+            // The title plaque hanging from the brass rods says how well it went: Good, Great or Amazing.
+            Sprite plate = UiKit.Art("win_title_plate");
+            Image titlePlate = UiKit.MakeImage(card, "Title", plate != null ? plate : UiKit.ButtonSprite, plate != null ? Color.white : UiPremium.Green);
+            titlePlate.preserveAspect = plate != null;
+            _winRibbon = titlePlate.rectTransform;
+            FromTop(_winRibbon, 0f, WinPlateY, 660f, 123f);
+            _winTitle = UiPremium.Heading(titlePlate.transform, "", 60, new Color(1f, 0.96f, 0.80f), new Color(0.02f, 0.24f, 0.08f, 0.95f));
+            UiKit.Stretch(_winTitle.rectTransform, 80f, 12f, 80f, 8f);
+            UiKit.OneLine(_winTitle, 60, 28);
+
+            // The cheering conductor on the sunlit spot of the platform.
             Sprite cheer = UiKit.Art("conductor_cheer");
-            RectTransform hero = UiKit.Place(UiKit.MakeRect("Hero", stage), 0.5f, 0.5f, 0f, WinHeroY - 20f, 460f, 460f);
+            RectTransform hero = UiKit.MakeRect("Hero", card);
+            FromTop(hero, 0f, WinHeroY, 340f, 340f);
             _winHero = hero;
             if (cheer != null)
             {
@@ -1775,107 +1798,135 @@ namespace MetroSort.Game
                 guide.gameObject.AddComponent<Bob>().Height = 8f;
             }
 
-            // The title ribbon says how well it went: Good, Great or Amazing for one, two or three stars.
-            Image ribbon = UiPremium.Ribbon(stage, "", 860f, 0f, 0f);
-            _winRibbon = ribbon.rectTransform;
-            _winRibbon.anchorMin = _winRibbon.anchorMax = new Vector2(0.5f, 0.5f);
-            _winRibbon.anchoredPosition = new Vector2(0f, WinRibbonY);
-            _winTitle = ribbon.GetComponentInChildren<Text>();
-            UiKit.OneLine(_winTitle, 72, 34);
-
-            // Three stars in an arc, the middle one bigger; an empty slot stays a dim star.
+            // Three stars in an arc under the plaque, the middle one bigger; an empty slot stays a dim star.
             for (int i = 0; i < 3; i++)
             {
                 bool middle = i == 1;
-                float size = middle ? 280f : 215f;
-                _winStars[i] = UiKit.MakeImage(stage, "Star" + i, UiKit.Icon("star"), Color.white);
+                float size = middle ? 190f : 150f;
+                _winStars[i] = UiKit.MakeImage(card, "Star" + i, UiKit.Icon("star"), Color.white);
                 _winStars[i].preserveAspect = true;
-                UiKit.Place(_winStars[i].rectTransform, 0.5f, 0.5f, (i - 1) * 245f, middle ? WinStarsY + 35f : WinStarsY, size, size);
+                FromTop(_winStars[i].rectTransform, (i - 1) * 190f, middle ? WinStarsY - 10f : WinStarsY + 22f, size, size);
                 _winStars[i].rectTransform.localRotation = Quaternion.Euler(0f, 0f, (1 - i) * 12f);
-                // An earned star is the 3D one, turning as it lands; the flat picture stays for empty slots.
                 _winStarSpins[i] = UiKit.MakeFlipBook(_winStars[i].transform, "star_spin", size * 1.15f);
                 if (_winStarSpins[i] != null) _winStarSpins[i].Interval = 3.5f + i * 0.6f;
             }
 
-            // The reward: a navy chip with the turning coin and the amount in gold, counting up.
-            RectTransform reward = UiKit.Place(UiKit.MakeRect("Reward", stage), 0.5f, 0.5f, 0f, WinCoinsY, 780f, 110f);
-            _winChip = UiKit.MakeImage(reward, "Chip", UiPremium.Pill, new Color(0.08f, 0.15f, 0.38f, 0.96f));
-            UiKit.Place(_winChip.rectTransform, 0.5f, 0.5f, 0f, 0f, 340f, 104f);
-            _winCoins = UiPremium.Heading(reward, "", 72, UiPremium.Gold, new Color(0.40f, 0.18f, 0.0f, 1f));
-            UiKit.Place(_winCoins.rectTransform, 0.5f, 0.5f, 34f, 2f, 600f, 100f);
+            // The reward on the navy plaque: the turning coin and the amount in gold, counting up.
+            Sprite infoArt = UiKit.Art("lose_info_plate");
+            _winChip = UiKit.MakeImage(card, "Reward", infoArt != null ? infoArt : UiPremium.Pill, infoArt != null ? Color.white : new Color(0.08f, 0.15f, 0.38f, 0.96f));
+            _winChip.preserveAspect = infoArt != null;
+            FromTop(_winChip.rectTransform, 0f, WinCoinsY, 520f, 76f);
+            _winCoins = UiPremium.Heading(_winChip.transform, "", 56, UiPremium.Gold, new Color(0.40f, 0.18f, 0.0f, 1f));
+            UiKit.Place(_winCoins.rectTransform, 0.5f, 0.5f, 34f, 2f, 400f, 76f);
             _winCoins.horizontalOverflow = HorizontalWrapMode.Overflow;
-            _winCoinSpin = UiKit.MakeFlipBook(reward, "coin_spin", 112f);
+            _winCoinSpin = UiKit.MakeFlipBook(_winChip.transform, "coin_spin", 92f);
             if (_winCoinSpin != null) _winCoinSpin.Loop = true;
 
             // Star chest: a slim bar that fills with the level's new stars, the chest waiting at its end.
-            RectTransform chestRow = UiKit.Place(UiKit.MakeRect("StarChest", stage), 0.5f, 0.5f, 0f, WinChestY, 820f, 190f);
-            Text chestTitle = UiPremium.Heading(chestRow, "Star Chest", 34, new Color(1f, 0.90f, 0.50f), new Color(0.03f, 0.06f, 0.20f, 0.95f));
-            UiKit.Place(chestTitle.rectTransform, 0f, 0.5f, 70f, 52f, 420f, 50f);
+            RectTransform chestRow = UiKit.MakeRect("StarChest", card);
+            FromTop(chestRow, 0f, WinChestY, 800f, 170f);
+            Text chestTitle = UiPremium.Heading(chestRow, "Star Chest", 32, new Color(1f, 0.90f, 0.50f), new Color(0.03f, 0.06f, 0.20f, 0.95f));
+            UiKit.Place(chestTitle.rectTransform, 0f, 0.5f, 70f, 44f, 420f, 46f);
             chestTitle.alignment = TextAnchor.MiddleLeft;
-            Image track = UiKit.MakeImage(chestRow, "Track", UiPremium.Pill, new Color(0.02f, 0.06f, 0.20f, 0.90f));
-            _chestTrack = UiKit.Place(track.rectTransform, 0f, 0.5f, 40f, -12f, ChestTrackWidth + 12f, 66f);
+            Image track = UiKit.MakeImage(chestRow, "Track", UiPremium.Pill, new Color(0.02f, 0.06f, 0.20f, 0.92f));
+            _chestTrack = UiKit.Place(track.rectTransform, 0f, 0.5f, 40f, -10f, ChestTrackWidth + 12f, 60f);
             Image fill = UiKit.MakeImage(track.transform, "Fill", UiPremium.Pill, UiPremium.Gold);
-            _chestFill = UiKit.Place(fill.rectTransform, 0f, 0.5f, 6f, 0f, 54f, 54f);
-            _chestCount = UiPremium.Heading(track.transform, "", 36, Color.white, new Color(0.03f, 0.06f, 0.20f, 0.95f));
-            UiKit.Stretch(_chestCount.rectTransform, 60f, 2f, 60f, 0f);
-            Image barStar = UiKit.AddIcon(track.transform, "star", 92f, 0f, 0.5f, 4f, 4f);
+            _chestFill = UiKit.Place(fill.rectTransform, 0f, 0.5f, 6f, 0f, 48f, 48f);
+            _chestCount = UiPremium.Heading(track.transform, "", 34, Color.white, new Color(0.03f, 0.06f, 0.20f, 0.95f));
+            UiKit.Stretch(_chestCount.rectTransform, 60f, 2f, 40f, 0f);
+            Image barStar = UiKit.AddIcon(track.transform, "star", 84f, 0f, 0.5f, 4f, 4f);
             _chestStar = barStar.rectTransform;
-            UiPremium.Rays(chestRow, 300f, 310f, 0f, 0.55f);
+            UiPremium.Rays(chestRow, 260f, 300f, 0f, 0.5f);
             Sprite chestArt = UiKit.Art("chest");
             Image chestIcon = UiKit.MakeImage(chestRow, "Chest", chestArt != null ? chestArt : UiKit.Icon("gift"), Color.white);
             chestIcon.preserveAspect = true;
-            _chestIcon = UiKit.Place(chestIcon.rectTransform, 0.5f, 0.5f, 310f, 6f, 190f, 190f);
+            _chestIcon = UiKit.Place(chestIcon.rectTransform, 0.5f, 0.5f, 300f, 8f, 165f, 165f);
             _chestIdle = chestIcon.gameObject.AddComponent<ChestIdle>();
-            _chestPrize = UiPremium.Heading(chestRow, "", 34, UiPremium.Gold, new Color(0.40f, 0.18f, 0.0f, 1f));
-            UiKit.Place(_chestPrize.rectTransform, 0.5f, 0.5f, 310f, -88f, 200f, 46f);
+            _chestPrize = UiPremium.Heading(chestRow, "", 32, UiPremium.Gold, new Color(0.40f, 0.18f, 0.0f, 1f));
+            UiKit.Place(_chestPrize.rectTransform, 0.5f, 0.5f, 300f, -74f, 200f, 44f);
 
-            // Double the reward for a video: a gold button with the red play badge and the new amount on a white chip.
-            _winAdButton = Btn(stage, "Double it", WinGold, OnDoubleReward, 720f, 132f, 50);
-            UiKit.Place((RectTransform)_winAdButton.transform, 0.5f, 0.5f, 0f, WinDoubleY, 720f, 132f);
-            Image video = UiKit.MakeImage(_winAdButton.transform, "Video", UiPremium.Round, new Color(0.92f, 0.20f, 0.22f));
-            UiKit.Place(video.rectTransform, 0f, 0.5f, 28f, 4f, 88f, 88f);
-            UiKit.AddIcon(video.transform, "play", 46f, 0.5f, 0.5f, 4f, 2f);
-            UiKit.Stretch(UiKit.LabelOf(_winAdButton).rectTransform, 126f, 10f, 270f, 6f);
-            RectTransform doubled = UiKit.Place(UiKit.MakeRect("Amount", _winAdButton.transform), 1f, 0.5f, -26f, 4f, 230f, 84f);
-            Image doubledChip = UiKit.MakeImage(doubled, "Chip", UiPremium.Pill, new Color(1f, 1f, 1f, 0.97f));
+            // Double the reward for a video: the orange button, a red play badge, a divider, the new amount on a chip.
+            _winAdButton = Btn(card, "Double it", UiPremium.Orange, OnDoubleReward, 800f, 112f, 46);
+            FromTop((RectTransform)_winAdButton.transform, 0f, WinDoubleY, 800f, 112f);
+            if (!ArtButton(_winAdButton, "btn_orange")) GoldRim(_winAdButton);
+            Image video = UiKit.MakeImage(_winAdButton.transform, "Video", UiKit.Rounded, new Color(0.88f, 0.16f, 0.22f));
+            UiKit.Place(video.rectTransform, 0f, 0.5f, 40f, 4f, 92f, 70f);
+            UiKit.AddIcon(video.transform, "play", 42f, 0.5f, 0.5f, 3f, 0f);
+            Divider(_winAdButton.transform, 156f, 66f);
+            UiKit.Stretch(UiKit.LabelOf(_winAdButton).rectTransform, 166f, 10f, 262f, 6f);
+            Divider(_winAdButton.transform, 800f - 252f, 66f);
+            RectTransform doubled = UiKit.Place(UiKit.MakeRect("Amount", _winAdButton.transform), 1f, 0.5f, -36f, 4f, 196f, 72f);
+            Image doubledChip = UiKit.MakeImage(doubled, "Chip", UiPremium.Pill, new Color(1f, 0.98f, 0.92f, 0.98f));
             UiKit.Stretch(doubledChip.rectTransform);
-            UiKit.AddIcon(doubled, "coin", 62f, 0f, 0.5f, 40f, 0f);
-            _winDoubleAmount = UiPremium.Heading(doubled, "", 46, new Color(0.62f, 0.34f, 0.02f), clear);
-            UiKit.Stretch(_winDoubleAmount.rectTransform, 74f, 2f, 14f, 2f);
+            UiKit.AddIcon(doubled, "coin", 56f, 0f, 0.5f, 36f, 0f);
+            _winDoubleAmount = UiPremium.Heading(doubled, "", 42, new Color(0.62f, 0.34f, 0.02f), clear);
+            UiKit.Stretch(_winDoubleAmount.rectTransform, 66f, 2f, 14f, 2f);
             _winAdButton.gameObject.SetActive(false);
 
             // The one big call to action: on to the next level, named.
-            _winNext = Btn(stage, "Continue", Palette.UiGreen, OnContinue, 780f, 176f, 66);
-            UiKit.Place((RectTransform)_winNext.transform, 0.5f, 0.5f, 0f, WinNextY, 780f, 176f);
-            ShineSweep.Add(_winNext, 1.0f);
-            _winNext.GetComponent<PressScale>().Breathe = 0.035f;
+            _winNext = Btn(card, "Continue", Palette.UiGreen, OnContinue, 800f, 150f, 64);
+            FromTop((RectTransform)_winNext.transform, 0f, WinNextY, 800f, 150f);
+            if (!ArtButton(_winNext, "btn_green")) GoldRim(_winNext);
+            _winNext.GetComponent<PressScale>().Breathe = 0.03f;
 
             // Home is small, up in the corner level with the coin counter (both placed beside the bar's in ShowWin).
             _winHome = UiPremium.MakeRoundButton(dim.transform, UiPremium.Round, UiPremium.Blue, () => { _app.Audio.Play(Sfx.Click); _app.GoToMenu(); }, 110f);
             _winHome.name = "Button_Home";
             UiKit.Place((RectTransform)_winHome.transform, 0f, 1f, 100f, -100f, 110f, 110f);
             ((RectTransform)_winHome.transform).pivot = new Vector2(0.5f, 0.5f);
-            UiPremium.House(_winHome.transform, 68f, HomeDoor);
+            ArtRound(_winHome);
+            UiPremium.House(_winHome.transform, 66f, HomeDoor);
             _winBank = CoinPill(dim.transform, 1f, 1f, -20f, -40f);
             _winBankHolder = (RectTransform)_winBank.transform.parent;
             Transform bankPlus = _winBankHolder.Find("RoundButton");
             if (bankPlus != null) Destroy(bankPlus.gameObject);
 
             // One of the studio's other games, on every fifth level only: icon, a line and a small Get button.
-            _winPromo = UiKit.Place(UiKit.MakeRect("MoreGame", stage), 0.5f, 0.5f, 0f, WinPromoY, 780f, 118f);
-            Image promoPaper = UiKit.MakeImage(_winPromo, "Paper", UiKit.Rounded, Color.white);
+            _winPromo = UiKit.MakeRect("MoreGame", card);
+            FromTop(_winPromo, 0f, WinPromoY, 780f, 112f);
+            Image promoPaper = UiKit.MakeImage(_winPromo, "Paper", UiKit.Rounded, new Color(1f, 0.98f, 0.93f));
             UiKit.Stretch(promoPaper.rectTransform);
             _winPromoIcon = UiKit.MakeImage(_winPromo, "Icon", null, Color.white);
             _winPromoIcon.preserveAspect = true;
-            UiKit.Place(_winPromoIcon.rectTransform, 0f, 0.5f, 14f, 0f, 94f, 94f);
-            _winPromoText = UiPremium.Heading(_winPromo, "", 36, new Color(0.09f, 0.16f, 0.38f), new Color(1f, 1f, 1f, 0f));
-            UiKit.Place(_winPromoText.rectTransform, 0f, 0.5f, 124f, 0f, 440f, 90f);
+            UiKit.Place(_winPromoIcon.rectTransform, 0f, 0.5f, 12f, 0f, 90f, 90f);
+            _winPromoText = UiPremium.Heading(_winPromo, "", 34, new Color(0.09f, 0.16f, 0.38f), new Color(1f, 1f, 1f, 0f));
+            UiKit.Place(_winPromoText.rectTransform, 0f, 0.5f, 118f, 0f, 440f, 86f);
             _winPromoText.alignment = TextAnchor.MiddleLeft;
-            UiKit.OneLine(_winPromoText, 36, 20);
-            Button promoGet = Btn(_winPromo, "Get", Palette.UiGreen, () => OpenStore(_winPromoGame), 180f, 84f, 38);
-            UiKit.Place((RectTransform)promoGet.transform, 1f, 0.5f, -16f, 0f, 180f, 84f);
+            UiKit.OneLine(_winPromoText, 34, 20);
+            Button promoGet = Btn(_winPromo, "Get", Palette.UiGreen, () => OpenStore(_winPromoGame), 180f, 80f, 36);
+            UiKit.Place((RectTransform)promoGet.transform, 1f, 0.5f, -14f, 0f, 180f, 80f);
+            ArtButton(promoGet, "btn_green");
             _winPromo.gameObject.SetActive(false);
             dim.gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// Gives a button the painted face (Art/btn_green, btn_orange, btn_blue, cut from MetroSort-Media/Gorseller/
+        /// buton-*.png). Its rounded ends are the sprite's slice borders, scaled to the button's height, so it can
+        /// be any width. False when the art is missing.
+        /// </summary>
+        private static bool ArtButton(Button button, string art)
+        {
+            Sprite face = UiKit.Art(art);
+            if (face == null) return false;
+            var img = (Image)button.targetGraphic;
+            img.sprite = face;
+            img.type = Image.Type.Sliced;
+            img.color = Color.white;
+            img.pixelsPerUnitMultiplier = face.rect.height / ((RectTransform)button.transform).sizeDelta.y;
+            return true;
+        }
+
+        /// <summary>The painted round face (Art/btn_round) for the small round buttons.</summary>
+        private static void ArtRound(Button button)
+        {
+            Sprite face = UiKit.Art("btn_round");
+            if (face == null) return;
+            var img = (Image)button.targetGraphic;
+            img.sprite = face;
+            img.type = Image.Type.Simple;
+            img.preserveAspect = true;
+            img.color = Color.white;
         }
 
         /// <summary>The gold of the double-reward video button.</summary>
@@ -2001,104 +2052,183 @@ namespace MetroSort.Game
 
         private void BuildLose()
         {
-            // A full-screen moment rather than a small card: the station dims behind, the sad conductor stands in a
-            // soft light, and the one way to keep this attempt (one more platform) is the big button.
+            // A station hall in a gold frame (Art/lose_frame, from MetroSort-Media/Gorseller/kart-cerceve.png): the
+            // title hangs on a maroon plaque, the sad conductor stands in the light on the platform, a navy plaque
+            // says how many riders are still waiting, and the offers sit on the plain lower half, which stretches.
             Image dim = UiKit.MakeImage(_root, "LevelFailed", null, new Color(0f, 0f, 0f, 0f), true);
             UiKit.Stretch(dim.rectTransform);
-            Image shadeAll = UiKit.MakeImage(dim.transform, "Dim", null, new Color(0.02f, 0.05f, 0.15f, 0.86f));
+            Image shadeAll = UiKit.MakeImage(dim.transform, "Dim", null, new Color(0.02f, 0.03f, 0.12f, 0.86f));
             UiKit.Stretch(shadeAll.rectTransform, -400f, -400f, -400f, -400f);
             _lose = dim.gameObject;
             RectTransform stage = UiKit.Place(UiKit.MakeRect("Stage", dim.transform), 0.5f, 0.5f, 0f, 0f, 1000f, 1700f);
+            _loseStage = stage;
             stage.gameObject.AddComponent<PopIn>();
             Color clear = new Color(1f, 1f, 1f, 0f);
 
-            // The same gold-framed card and red ribbon as every other popup; its bottom follows the last row.
-            _losePanel = UiKit.MakeImage(stage, "Panel", UiPremium.Panel, Color.white, true);
-            _losePanel.pixelsPerUnitMultiplier = 0.8f;
+            Sprite frame = UiKit.Art("lose_frame");
+            _losePanel = UiKit.MakeImage(stage, "Panel", frame != null ? frame : UiPremium.Panel, Color.white, true);
+            _losePanel.type = Image.Type.Sliced;
+            // The frame is drawn at its own width, so only the plain lower half stretches with the rows.
+            _losePanel.pixelsPerUnitMultiplier = frame != null ? frame.rect.width / LoseCardWidth : 0.8f;
+            UiKit.Place(_losePanel.rectTransform, 0.5f, 0.5f, 0f, 0f, LoseCardWidth, 1400f);
             var panelShadow = _losePanel.gameObject.AddComponent<Shadow>();
-            panelShadow.effectColor = new Color(0f, 0f, 0.05f, 0.45f);
+            panelShadow.effectColor = new Color(0f, 0f, 0.05f, 0.5f);
             panelShadow.effectDistance = new Vector2(0f, -18f);
-            Image ribbon = UiPremium.Ribbon(stage, "", 820f, 0f, 0f);
-            ribbon.rectTransform.anchorMin = ribbon.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
-            ribbon.rectTransform.anchoredPosition = new Vector2(0f, LosePanelTop + 10f);
-            _loseTitle = ribbon.GetComponentInChildren<Text>();
-            UiKit.OneLine(_loseTitle, 60, 30);
-            _loseReason = UiKit.MakeText(stage, "", 34, new Color(0.10f, 0.20f, 0.45f), TextAnchor.MiddleCenter, FontStyle.Normal);
-            UiKit.Place(_loseReason.rectTransform, 0.5f, 0.5f, 0f, 392f, 760f, 70f);
-            _loseReason.resizeTextForBestFit = true;
-            _loseReason.resizeTextMinSize = 22;
-            _loseReason.resizeTextMaxSize = 36;
+            Transform card = _losePanel.transform;
 
-            // The conductor in a pool of light.
-            UiPremium.Rays(stage, 640f, 0f, 205f, 0.30f);
+            // The title on the maroon plaque hanging from the two brass rods.
+            Sprite plate = UiKit.Art("lose_title_plate");
+            Image titlePlate = UiKit.MakeImage(card, "Title", plate != null ? plate : UiKit.ButtonSprite, plate != null ? Color.white : UiPremium.Red);
+            titlePlate.preserveAspect = plate != null;
+            FromTop(titlePlate.rectTransform, 0f, 222f, 640f, 136f);
+            _loseTitle = UiPremium.Heading(titlePlate.transform, "", 58, new Color(1f, 0.95f, 0.86f), new Color(0.30f, 0.02f, 0.06f, 0.95f));
+            UiKit.Stretch(_loseTitle.rectTransform, 80f, 14f, 80f, 10f);
+            UiKit.OneLine(_loseTitle, 58, 28);
+            _loseReason = UiPremium.Heading(card, "", 36, new Color(0.88f, 0.85f, 1f), new Color(0.08f, 0.04f, 0.22f, 0.9f));
+            FromTop(_loseReason.rectTransform, 0f, 336f, 720f, 56f);
+            UiKit.OneLine(_loseReason, 36, 22);
+
+            // The conductor on the lit spot of the platform.
             Sprite sad = UiKit.Art("conductor_sad");
             if (sad != null)
             {
-                Image guide = UiKit.MakeImage(stage, "Conductor", sad, Color.white);
+                Image guide = UiKit.MakeImage(card, "Conductor", sad, Color.white);
                 guide.preserveAspect = true;
-                UiKit.Place(guide.rectTransform, 0.5f, 0.5f, 0f, 205f, 340f, 340f);
+                FromTop(guide.rectTransform, 0f, 530f, 330f, 330f);
                 guide.gameObject.AddComponent<Bob>().Height = 6f;
             }
 
-            // How close it was: a dark pill with the count of riders still waiting.
-            Image pill = UiKit.MakeImage(stage, "Left", UiPremium.Pill, new Color(0.08f, 0.15f, 0.36f, 0.95f));
-            UiKit.Place(pill.rectTransform, 0.5f, 0.5f, 0f, -10f, 560f, 100f);
-            _loseLeft = UiPremium.Heading(pill.transform, "", 60, UiPremium.Gold, new Color(0.40f, 0.20f, 0.02f, 1f));
-            UiKit.Place(_loseLeft.rectTransform, 0f, 0.5f, 40f, 2f, 150f, 90f);
-            _loseLeft.alignment = TextAnchor.MiddleRight;
-            Text waitingLabel = UiPremium.Heading(pill.transform, "passengers left", 40, Color.white, clear);
-            UiKit.Place(waitingLabel.rectTransform, 0f, 0.5f, 206f, 2f, 330f, 70f);
-            waitingLabel.alignment = TextAnchor.MiddleLeft;
-            UiKit.OneLine(waitingLabel, 40, 22);
+            // How close it was, on the navy plaque: the count in gold, the words in white.
+            Sprite infoArt = UiKit.Art("lose_info_plate");
+            Image info = UiKit.MakeImage(card, "Left", infoArt != null ? infoArt : UiPremium.Pill, infoArt != null ? Color.white : new Color(0.08f, 0.15f, 0.36f, 0.95f));
+            info.preserveAspect = infoArt != null;
+            FromTop(info.rectTransform, 0f, 742f, 600f, 87f);
+            _loseLeft = UiPremium.Heading(info.transform, "", 40, Color.white, new Color(0.02f, 0.05f, 0.18f, 0.95f));
+            UiKit.Stretch(_loseLeft.rectTransform, 60f, 6f, 60f, 4f);
+            UiKit.OneLine(_loseLeft, 40, 22);
 
-            // The offer: one more platform, for coins (or one owned), and the same for a video below it.
-            _loseOffers = UiKit.Place(UiKit.MakeRect("Offers", stage), 0.5f, 0.5f, 0f, -250f, 780f, 320f);
-            _loseContinue = Btn(_loseOffers, "Continue", Palette.UiGreen, () => _app.Game.UseExtraPlatform(), 780f, 176f, 60);
-            UiKit.Place((RectTransform)_loseContinue.transform, 0.5f, 1f, 0f, 0f, 780f, 176f);
-            ShineSweep.Add(_loseContinue, 0.6f);
-            _loseContinue.GetComponent<PressScale>().Breathe = 0.03f;
-            UiKit.AddIcon(_loseContinue.transform, BoosterIcon(2), 132f, 0f, 0.5f, 92f, 6f);
-            UiKit.Stretch(UiKit.LabelOf(_loseContinue).rectTransform, 170f, 16f, 250f, 10f);
-            RectTransform price = UiKit.Place(UiKit.MakeRect("Price", _loseContinue.transform), 1f, 0.5f, -30f, 4f, 210f, 76f);
-            Image chip = UiKit.MakeImage(price, "Chip", UiPremium.Pill, new Color(1f, 1f, 1f, 0.97f));
+            // The offer: one more platform, for coins (or one owned), and the same for a video below it. Plain
+            // buttons with a thin gold rim, the parts set apart by fine dividers.
+            _loseOffers = UiKit.MakeRect("Offers", card);
+            FromTop(_loseOffers, 0f, LoseOffersTop + 136f, 800f, 272f);
+            _loseContinue = Btn(_loseOffers, "Continue", Palette.UiGreen, () => _app.Game.UseExtraPlatform(), 800f, 150f, 58);
+            UiKit.Place((RectTransform)_loseContinue.transform, 0.5f, 1f, 0f, 0f, 800f, 150f);
+            _loseContinue.GetComponent<PressScale>().Breathe = 0.025f;
+            if (!ArtButton(_loseContinue, "btn_green")) GoldRim(_loseContinue);
+            Sprite platformArt = UiKit.Art("lose_platform");
+            Image item = platformArt != null
+                ? UiKit.MakeImage(_loseContinue.transform, "Platform", platformArt, Color.white)
+                : UiKit.AddIcon(_loseContinue.transform, BoosterIcon(2), 120f);
+            item.preserveAspect = true;
+            UiKit.Place(item.rectTransform, 0f, 0.5f, 86f, 6f, 132f, 132f).pivot = new Vector2(0.5f, 0.5f);
+            Divider(_loseContinue.transform, 166f, 92f);
+            UiKit.Stretch(UiKit.LabelOf(_loseContinue).rectTransform, 176f, 14f, 262f, 8f);
+            Divider(_loseContinue.transform, 800f - 252f, 92f);
+            RectTransform price = UiKit.Place(UiKit.MakeRect("Price", _loseContinue.transform), 1f, 0.5f, -28f, 4f, 200f, 74f);
+            Image chip = UiKit.MakeImage(price, "Chip", UiPremium.Pill, new Color(1f, 0.98f, 0.92f, 0.98f));
             UiKit.Stretch(chip.rectTransform);
-            _losePriceCoin = UiKit.AddIcon(price, "coin", 58f, 0f, 0.5f, 14f, 0f).gameObject;
-            _losePrice = UiPremium.Heading(price, "", 44, new Color(0.10f, 0.42f, 0.10f), clear);
-            UiKit.Stretch(_losePrice.rectTransform, 70f, 2f, 14f, 2f);
+            _losePriceCoin = UiKit.AddIcon(price, "coin", 56f, 0f, 0.5f, 14f, 0f).gameObject;
+            _losePrice = UiPremium.Heading(price, "", 42, new Color(0.10f, 0.36f, 0.10f), clear);
+            UiKit.Stretch(_losePrice.rectTransform, 66f, 2f, 14f, 2f);
 
-            _loseAd = Btn(_loseOffers, "Watch: free continue", UiPremium.Orange, ContinueWithAd, 780f, 120f, 42);
-            UiKit.Place((RectTransform)_loseAd.transform, 0.5f, 0f, 0f, 0f, 780f, 120f);
-            Image video = UiKit.MakeImage(_loseAd.transform, "Video", UiPremium.Round, new Color(0.92f, 0.20f, 0.22f));
-            UiKit.Place(video.rectTransform, 0f, 0.5f, 30f, 2f, 84f, 84f);
-            UiKit.AddIcon(video.transform, "play", 44f, 0.5f, 0.5f, 4f, 2f);
-            UiKit.Stretch(UiKit.LabelOf(_loseAd).rectTransform, 130f, 8f, 30f, 6f);
+            _loseAd = Btn(_loseOffers, "Watch: free continue", UiPremium.Orange, ContinueWithAd, 800f, 106f, 42);
+            UiKit.Place((RectTransform)_loseAd.transform, 0.5f, 0f, 0f, 0f, 800f, 106f);
+            if (!ArtButton(_loseAd, "btn_orange")) GoldRim(_loseAd);
+            Image video = UiKit.MakeImage(_loseAd.transform, "Video", UiKit.Rounded, new Color(0.88f, 0.16f, 0.22f));
+            UiKit.Place(video.rectTransform, 0f, 0.5f, 34f, 4f, 92f, 70f);
+            var videoShadow = video.gameObject.AddComponent<Shadow>();
+            videoShadow.effectColor = new Color(0.45f, 0.05f, 0.08f, 0.6f);
+            videoShadow.effectDistance = new Vector2(0f, -4f);
+            UiKit.AddIcon(video.transform, "play", 42f, 0.5f, 0.5f, 3f, 0f);
+            Divider(_loseAd.transform, 152f, 66f);
+            UiKit.Stretch(UiKit.LabelOf(_loseAd).rectTransform, 162f, 8f, 30f, 6f);
 
-            // Last row, quieter: home, undo the last move (with its count) and Try Again.
-            _loseActions = UiKit.Place(UiKit.MakeRect("Actions", stage), 0.5f, 0.5f, 0f, -520f, 780f, 124f);
+            // Last row: home as a round button, Try Again in blue with the life it costs set apart.
+            _loseActions = UiKit.MakeRect("Actions", card);
+            FromTop(_loseActions, 0f, 1170f, 800f, 120f);
             RectTransform actions = _loseActions;
-            _loseHome = UiPremium.MakeRoundButton(actions, UiPremium.Round, UiPremium.Blue, () => { _app.Audio.Play(Sfx.Click); SpendLife(_app.GoToMenu); }, 122f);
+            _loseHome = UiPremium.MakeRoundButton(actions, UiPremium.Round, UiPremium.Blue, () => { _app.Audio.Play(Sfx.Click); SpendLife(_app.GoToMenu); }, 116f);
             _loseHome.name = "Button_Home";
-            UiKit.Place((RectTransform)_loseHome.transform, 0f, 0.5f, 0f, 0f, 122f, 122f);
-            UiPremium.House(_loseHome.transform, 76f, HomeDoor);
-            _loseUndo = UiPremium.MakeRoundButton(actions, UiPremium.Round, BoosterColors[0], () => _app.Game.UseUndo(), 122f);
-            _loseUndo.name = "Button_Undo";
-            UiKit.Place((RectTransform)_loseUndo.transform, 0f, 0.5f, 142f, 0f, 122f, 122f);
-            UiKit.AddIcon(_loseUndo.transform, BoosterIcon(0), 90f, 0.5f, 0.5f, 0f, 4f);
-            Image undoRing = UiKit.MakeImage(_loseUndo.transform, "BadgeRing", UiKit.Circle, Color.white);
-            UiKit.Place(undoRing.rectTransform, 0.5f, 0.5f, 46f, 44f, 54f, 54f);
-            _loseUndoDot = UiKit.MakeImage(undoRing.transform, "Badge", UiKit.Circle, BadgeRed);
-            UiKit.Stretch(_loseUndoDot.rectTransform, 5f, 5f, 5f, 5f);
-            _loseUndoBadge = UiPremium.Heading(_loseUndoDot.transform, "", 28, Color.white, new Color(0.35f, 0.02f, 0.04f, 0.95f));
-            UiKit.Stretch(_loseUndoBadge.rectTransform, 0f, 2f, 0f, 0f);
-            Button retry = Btn(actions, "Try Again", Palette.UiPrimary, () => SpendLife(RestartChecked), 498f, 118f, 50);
-            _loseRetry = UiKit.Place((RectTransform)retry.transform, 1f, 0.5f, 0f, 0f, 498f, 118f);
-            UiKit.Stretch(UiKit.LabelOf(retry).rectTransform, 20f, 16f, 118f, 6f);
+            UiKit.Place((RectTransform)_loseHome.transform, 0f, 0.5f, 4f, 0f, 116f, 116f);
+            ArtRound(_loseHome);
+            UiPremium.House(_loseHome.transform, 72f, HomeDoor);
+            Button retry = Btn(actions, "Try Again", Palette.UiPrimary, () => SpendLife(RestartChecked), 642f, 112f, 48);
+            _loseRetry = UiKit.Place((RectTransform)retry.transform, 1f, 0.5f, -4f, 0f, 642f, 112f);
+            if (!ArtButton(retry, "btn_blue")) GoldRim(retry);
+            UiKit.Stretch(UiKit.LabelOf(retry).rectTransform, 24f, 14f, 156f, 6f);
             LifeCostTag(retry.transform);
             _loseLifeTag = retry.transform.Find("LifeCost").gameObject;
-            Text lifeNote = UiKit.MakeText(stage, "Leaving the level also costs a life", 28, new Color(0.20f, 0.30f, 0.55f), TextAnchor.MiddleCenter, FontStyle.Normal);
-            UiKit.Place(lifeNote.rectTransform, 0.5f, 0.5f, 0f, -620f, 860f, 40f);
-            _loseLifeNote = lifeNote.gameObject;
+            Divider(_loseLifeTag.transform, -16f, 66f);
+
+            // The quiet note at the foot, between two fine gold lines.
+            RectTransform note = UiKit.MakeRect("LifeNote", card);
+            FromTop(note, 0f, 1275f, 820f, 44f);
+            _loseLifeNote = note.gameObject;
+            Text lifeNote = UiKit.MakeText(note, "Leaving the level also costs a life", 28, new Color(0.80f, 0.74f, 1f), TextAnchor.MiddleCenter, FontStyle.Normal);
+            UiKit.Stretch(lifeNote.rectTransform);
+            lifeNote.horizontalOverflow = HorizontalWrapMode.Overflow;
+            float half = lifeNote.preferredWidth * 0.5f + 20f;
+            foreach (float side in new[] { -1f, 1f })
+            {
+                Image line = UiKit.MakeImage(note, "Line", null, new Color(0.95f, 0.76f, 0.36f, 0.55f));
+                UiKit.Place(line.rectTransform, 0.5f, 0.5f, side * (half + 50f), 0f, 100f, 3f).pivot = new Vector2(0.5f, 0.5f);
+            }
             dim.gameObject.SetActive(false);
+        }
+
+        // The lose card: its width, and where the offers start below its top edge.
+        private const float LoseCardWidth = 960f, LoseOffersTop = 820f;
+        private RectTransform _loseStage;
+
+        /// <summary>Places a child of the lose card by its centre, measured down from the card's top edge.</summary>
+        private static void FromTop(RectTransform rt, float x, float yFromTop, float w, float h)
+        {
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = new Vector2(x, -yFromTop);
+            rt.sizeDelta = new Vector2(w, h);
+        }
+
+        private static readonly Color RimGold = new Color(0.98f, 0.78f, 0.34f);
+
+        /// <summary>A thin gold rim around a button: the button's own shape, a little bigger, just behind it.</summary>
+        private static void GoldRim(Button button)
+        {
+            var face = (Image)button.targetGraphic;
+            var rt = (RectTransform)button.transform;
+            Image rim = UiKit.MakeImage(rt.parent, button.name + "Rim", face.sprite, RimGold);
+            rim.type = face.type;
+            rim.pixelsPerUnitMultiplier = face.pixelsPerUnitMultiplier;
+            RectTransform r = rim.rectTransform;
+            r.anchorMin = rt.anchorMin; r.anchorMax = rt.anchorMax; r.pivot = rt.pivot;
+            r.anchoredPosition = rt.anchoredPosition + new Vector2((rt.pivot.x - 0.5f) * 12f, (rt.pivot.y - 0.5f) * 12f);
+            r.sizeDelta = rt.sizeDelta + new Vector2(12f, 12f);
+            r.SetSiblingIndex(rt.GetSiblingIndex());
+            // The rim follows the button when it is shown, hidden or pressed.
+            button.gameObject.AddComponent<FollowRim>().Rim = r;
+        }
+
+        /// <summary>A fine light line splitting a button into its parts, x from the button's left edge.</summary>
+        private static void Divider(Transform parent, float x, float height)
+        {
+            Image line = UiKit.MakeImage(parent, "Divider", null, new Color(1f, 1f, 1f, 0.32f));
+            UiKit.Place(line.rectTransform, 0f, 0.5f, x, 4f, 3f, height);
+        }
+
+        /// <summary>The lose card's entrance: a small shake as it lands, then the offers pop in.</summary>
+        private IEnumerator LoseIntro()
+        {
+            Transform offer = _loseOffers;
+            offer.localScale = Vector3.zero;
+            for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / 0.35f)
+            {
+                _loseStage.anchoredPosition = new Vector2(Mathf.Sin(t * Mathf.PI * 7f) * 12f * (1f - t), 0f);
+                yield return null;
+            }
+            _loseStage.anchoredPosition = Vector2.zero;
+            yield return new WaitForSecondsRealtime(0.15f);
+            _app.Audio.Play(Sfx.Booster);
+            yield return PopUp(offer, 0.3f);
         }
 
         /// <summary>A rewarded video pays for the extra platform, which is then used straight away.</summary>
@@ -2232,8 +2362,6 @@ namespace MetroSort.Game
             for (int i = 0; i < 4; i++) _boosterGroups[i].alpha = _boosterButtons[i].interactable ? 1f : 0.55f;
 
             int undoCount = s.Boosters.Count(BoosterType.Undo), platformCount = s.Boosters.Count(BoosterType.ExtraPlatform);
-            _loseUndoBadge.text = undoCount > 0 ? undoCount.ToString() : "+";
-            _loseUndoDot.color = undoCount > 0 ? BadgeRed : BadgeGreen;
             bool canContinue = game.Board.LoseReason == LoseReason.Deadlock && game.Board.CanAddExtraPlatform;
             bool canWatch = canContinue && s.AdsCoordinator.IsRewardedReady;
             _loseOffers.gameObject.SetActive(canContinue);
@@ -2242,19 +2370,19 @@ namespace MetroSort.Game
             UiKit.Stretch(_losePrice.rectTransform, platformCount > 0 ? 14f : 58f, 2f, 14f, 2f);
             _loseAd.gameObject.SetActive(canWatch);
             // Without offers the quieter row moves up under the riders' count.
-            _loseActions.anchoredPosition = new Vector2(0f, canContinue ? (canWatch ? -560f : -500f) : -170f);
-            _loseUndo.gameObject.SetActive(game.Board.CanUndo);
+            float actionsY = canContinue ? (canWatch ? 1170f : 1050f) : 880f;
+            FromTop(_loseActions, 0f, actionsY, 800f, 120f);
             // Without the undo button Try Again takes its place in the row.
-            _loseRetry.sizeDelta = new Vector2(game.Board.CanUndo ? 498f : 640f, 118f);
+            _loseRetry.sizeDelta = new Vector2(642f, 112f);
             // The early levels cost no life, so they say nothing about one.
             bool freeLevel = s.Lives.IsFreeLevel(game.Level != null ? game.Level.Id : 0);
             _loseLifeTag.SetActive(!freeLevel);
             _loseLifeNote.SetActive(!freeLevel);
-            ((RectTransform)_loseLifeNote.transform).anchoredPosition = new Vector2(0f, _loseActions.anchoredPosition.y - 96f);
-            // The card ends under the last row (or under the note when there is one).
-            float bottom = _loseActions.anchoredPosition.y - (freeLevel ? 110f : 150f);
-            UiKit.Place(_losePanel.rectTransform, 0.5f, 0.5f, 0f, (LosePanelTop + bottom) * 0.5f, 940f, LosePanelTop - bottom);
-            _loseLeft.text = Mathf.Max(0, game.Board.State.Total - game.Board.State.Boarded).ToString();
+            FromTop((RectTransform)_loseLifeNote.transform, 0f, actionsY + 105f, 820f, 44f);
+            // The card's plain lower half stretches to end under the last row, clear of the medallion at its foot.
+            float height = actionsY + (freeLevel ? 250f : 305f);
+            UiKit.Place(_losePanel.rectTransform, 0.5f, 0.5f, 0f, 0f, LoseCardWidth, Mathf.Max(height, 1000f));
+            _loseLeft.text = Loc.F("{0} passengers left!", "<color=#FFD54A>" + Mathf.Max(0, game.Board.State.Total - game.Board.State.Boarded) + "</color>");
         }
 
         private void ApplySettings()
@@ -2314,38 +2442,85 @@ namespace MetroSort.Game
 
         private void BuildPause()
         {
-            RectTransform body;
-            _pause = UiPremium.Modal(_root, "Paused", "Paused", 880f, 790f, () => { _app.Audio.Play(Sfx.Click); ResumeFromPause(); }, out body);
-            _pauseLevel = UiPremium.Heading(body, "", 56, Color.white, UiPremium.DeepBlue);
-            UiKit.Place(_pauseLevel.rectTransform, 0.5f, 1f, 0f, -6f, 720f, 70f);
-            _pauseProgress = UiKit.MakeText(body, "", 34, new Color(0.90f, 0.95f, 1f), TextAnchor.MiddleCenter, FontStyle.Normal);
-            UiKit.Emboss(_pauseProgress, new Color(0.03f, 0.08f, 0.24f, 0.7f));
-            UiKit.Place(_pauseProgress.rectTransform, 0.5f, 1f, 0f, -78f, 720f, 46f);
-            Button resume = Btn(body, "Resume", UiPremium.Green, ResumeFromPause, 640f, 150f, 62);
-            UiKit.Place((RectTransform)resume.transform, 0.5f, 1f, 0f, -150f, 640f, 150f);
-            ShineSweep.Add(resume, 0.6f);
-            Button restart = Btn(body, "Restart", UiPremium.Orange, () => { _pause.SetActive(false); LeaveLevel(RestartChecked); }, 380f, 116f, 40);
-            UiKit.Place((RectTransform)restart.transform, 0.5f, 1f, -200f, -326f, 380f, 116f);
-            Button menu = Btn(body, "Menu", UiPremium.Red, () => { _pause.SetActive(false); LeaveLevel(_app.GoToMenu); }, 380f, 116f, 40);
-            UiKit.Place((RectTransform)menu.transform, 0.5f, 1f, 200f, -326f, 380f, 116f);
+            // The same station card as the win and lose screens (Art/lose_frame): the title on the maroon plaque,
+            // the conductor waving on the platform, the boarded count on the navy plaque, then the painted buttons.
+            Image dim = UiKit.MakeImage(_root, "Paused", null, new Color(0f, 0f, 0f, 0f), true);
+            UiKit.Stretch(dim.rectTransform);
+            Image shade = UiKit.MakeImage(dim.transform, "Shade", null, new Color(0.02f, 0.03f, 0.12f, 0.80f));
+            UiKit.Stretch(shade.rectTransform, -400f, -400f, -400f, -400f);
+            _pause = dim.gameObject;
+            Sprite frame = UiKit.Art("lose_frame");
+            Image panel = UiKit.MakeImage(dim.transform, "Panel", frame != null ? frame : UiPremium.Panel, Color.white, true);
+            panel.type = Image.Type.Sliced;
+            panel.pixelsPerUnitMultiplier = frame != null ? frame.rect.width / LoseCardWidth : 0.8f;
+            UiKit.Place(panel.rectTransform, 0.5f, 0.5f, 0f, 0f, LoseCardWidth, 1440f);
+            panel.gameObject.AddComponent<PopIn>();
+            var panelShadow = panel.gameObject.AddComponent<Shadow>();
+            panelShadow.effectColor = new Color(0f, 0f, 0.05f, 0.5f);
+            panelShadow.effectDistance = new Vector2(0f, -18f);
+            Transform card = panel.transform;
+
+            Sprite plate = UiKit.Art("lose_title_plate");
+            Image titlePlate = UiKit.MakeImage(card, "Title", plate != null ? plate : UiKit.ButtonSprite, plate != null ? Color.white : UiPremium.Red);
+            titlePlate.preserveAspect = plate != null;
+            FromTop(titlePlate.rectTransform, 0f, 222f, 640f, 136f);
+            Text title = UiPremium.Heading(titlePlate.transform, "Paused", 58, new Color(1f, 0.95f, 0.86f), new Color(0.30f, 0.02f, 0.06f, 0.95f));
+            UiKit.Stretch(title.rectTransform, 80f, 14f, 80f, 10f);
+            UiKit.OneLine(title, 58, 28);
+            Button close = UiPremium.MakeRoundButton(card, UiPremium.Close, Color.white, () => { _app.Audio.Play(Sfx.Click); ResumeFromPause(); }, 104f);
+            FromTop((RectTransform)close.transform, 400f, 128f, 104f, 104f);
+            close.name = "Button_Close";
+
+            _pauseLevel = UiPremium.Heading(card, "", 52, Color.white, new Color(0.08f, 0.04f, 0.22f, 0.95f));
+            FromTop(_pauseLevel.rectTransform, 0f, 340f, 720f, 66f);
+            Sprite wave = UiKit.Art("conductor_wave");
+            if (wave != null)
+            {
+                Image guide = UiKit.MakeImage(card, "Conductor", wave, Color.white);
+                guide.preserveAspect = true;
+                FromTop(guide.rectTransform, 0f, 560f, 300f, 300f);
+                guide.gameObject.AddComponent<Bob>().Height = 6f;
+            }
+            Sprite infoArt = UiKit.Art("lose_info_plate");
+            Image info = UiKit.MakeImage(card, "Progress", infoArt != null ? infoArt : UiPremium.Pill, infoArt != null ? Color.white : new Color(0.08f, 0.15f, 0.36f, 0.95f));
+            info.preserveAspect = infoArt != null;
+            FromTop(info.rectTransform, 0f, 752f, 560f, 81f);
+            _pauseProgress = UiPremium.Heading(info.transform, "", 38, Color.white, new Color(0.02f, 0.05f, 0.18f, 0.95f));
+            UiKit.Stretch(_pauseProgress.rectTransform, 60f, 6f, 60f, 4f);
+            UiKit.OneLine(_pauseProgress, 38, 22);
+
+            Button resume = Btn(card, "Resume", Palette.UiGreen, ResumeFromPause, 800f, 150f, 62);
+            FromTop((RectTransform)resume.transform, 0f, 900f, 800f, 150f);
+            if (!ArtButton(resume, "btn_green")) GoldRim(resume);
+            resume.GetComponent<PressScale>().Breathe = 0.025f;
+            Button restart = Btn(card, "Restart", UiPremium.Orange, () => { _pause.SetActive(false); LeaveLevel(RestartChecked); }, 392f, 112f, 42);
+            FromTop((RectTransform)restart.transform, -204f, 1056f, 392f, 112f);
+            if (!ArtButton(restart, "btn_orange")) GoldRim(restart);
+            Button menu = Btn(card, "Menu", Palette.UiPrimary, () => { _pause.SetActive(false); LeaveLevel(_app.GoToMenu); }, 392f, 112f, 42);
+            FromTop((RectTransform)menu.transform, 204f, 1056f, 392f, 112f);
+            if (!ArtButton(menu, "btn_blue")) GoldRim(menu);
+
             // Quick toggles: music, sound, and the full settings.
-            _pauseMusic = PauseToggle(body, "icon_music", -170f, ToggleMusic);
-            _pauseSound = PauseToggle(body, "icon_sound", 0f, ToggleSound);
-            Button gear = UiPremium.MakeRoundButton(body, UiPremium.Round, UiPremium.Blue, () =>
+            _pauseMusic = PauseToggle(card, "icon_music", -170f, ToggleMusic);
+            _pauseSound = PauseToggle(card, "icon_sound", 0f, ToggleSound);
+            Button gear = UiPremium.MakeRoundButton(card, UiPremium.Round, UiPremium.Blue, () =>
             {
                 _app.Audio.Play(Sfx.Click);
                 _pause.SetActive(false);
                 OpenSettings(true);
-            }, 128f);
-            UiKit.Place((RectTransform)gear.transform, 0.5f, 1f, 170f, -478f, 128f, 128f);
-            UiKit.AddIcon(gear.transform, "gear", 84f, 0.5f, 0.5f, 0f, 3f);
+            }, 124f);
+            FromTop((RectTransform)gear.transform, 170f, 1200f, 124f, 124f);
+            ArtRound(gear);
+            UiKit.AddIcon(gear.transform, "gear", 80f, 0.5f, 0.5f, 0f, 3f);
+            dim.gameObject.SetActive(false);
         }
 
-        private Button PauseToggle(RectTransform body, string icon, float x, Action onClick)
+        private Button PauseToggle(Transform card, string icon, float x, Action onClick)
         {
-            Button b = UiPremium.MakeRoundButton(body, UiPremium.Round, UiPremium.Blue, () => onClick(), 128f);
-            UiKit.Place((RectTransform)b.transform, 0.5f, 1f, x, -478f, 128f, 128f);
-            if (UiKit.Art(icon) != null) UiKit.AddIcon(b.transform, icon, 92f, 0.5f, 0.5f, 0f, 3f);
+            Button b = UiPremium.MakeRoundButton(card, UiPremium.Round, UiPremium.Blue, () => onClick(), 124f);
+            FromTop((RectTransform)b.transform, x, 1200f, 124f, 124f);
+            ArtRound(b);
+            if (UiKit.Art(icon) != null) UiKit.AddIcon(b.transform, icon, 88f, 0.5f, 0.5f, 0f, 3f);
             return b;
         }
 
@@ -2396,7 +2571,10 @@ namespace MetroSort.Game
 
         private static void SetToggleLook(Button b, bool on)
         {
-            ((Image)b.targetGraphic).color = on ? UiPremium.Blue : new Color(0.55f, 0.60f, 0.70f);
+            var face = (Image)b.targetGraphic;
+            // A painted face keeps its own blue; a plain one is tinted. Off greys either.
+            bool painted = face.sprite != null && face.sprite == UiKit.Art("btn_round");
+            face.color = on ? (painted ? Color.white : UiPremium.Blue) : new Color(0.55f, 0.60f, 0.70f);
             foreach (Image icon in b.GetComponentsInChildren<Image>(true))
                 if (icon != b.targetGraphic) icon.color = new Color(1f, 1f, 1f, on ? 1f : 0.45f);
         }
@@ -3021,8 +3199,13 @@ namespace MetroSort.Game
             _app.Audio.Play(Sfx.HeartBreak);
             RectTransform holder = UiKit.Place(UiKit.MakeRect("HeartBreak", _root), 0.5f, 0.5f, 0f, 120f, 420f, 420f);
             _flying.Add(holder.gameObject);
-            FlipBook flip = UiKit.MakeFlipBook(holder, "heart_break", 420f);
-            if (flip != null) flip.PlayOnce(1.1f);
+            Sprite whole = UiKit.Art("heart_0"), broken = UiKit.Art("heart_1");
+            if (whole != null && broken != null) StartCoroutine(CrackHeart(holder, whole, broken));
+            else
+            {
+                FlipBook flip = UiKit.MakeFlipBook(holder, "heart_break", 420f);
+                if (flip != null) flip.PlayOnce(1.1f);
+            }
             Text minus = UiPremium.Heading(holder, "-1", 96, Color.white, new Color(0.45f, 0.0f, 0.05f, 0.95f));
             UiKit.Place(minus.rectTransform, 0.5f, 0.5f, 0f, -230f, 300f, 120f);
             for (float t = 0f; t < 1.4f; t += Time.unscaledDeltaTime)
@@ -3033,6 +3216,38 @@ namespace MetroSort.Game
                 yield return null;
             }
             if (holder != null) Destroy(holder.gameObject);
+        }
+
+        /// <summary>The painted heart pops in, trembles, cracks in two (Art/heart_0, heart_1) and sinks away.</summary>
+        private static IEnumerator CrackHeart(RectTransform holder, Sprite whole, Sprite broken)
+        {
+            Image heart = UiKit.MakeImage(holder, "Heart", whole, Color.white);
+            heart.preserveAspect = true;
+            RectTransform rt = UiKit.Place(heart.rectTransform, 0.5f, 0.5f, 0f, 0f, 360f, 360f);
+            for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / 0.2f)
+            {
+                if (rt == null) yield break;
+                rt.localScale = Vector3.one * Ease.OutBack(t);
+                yield return null;
+            }
+            for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / 0.3f)
+            {
+                if (rt == null) yield break;
+                rt.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(t * Mathf.PI * 10f) * 8f * t);
+                yield return null;
+            }
+            if (rt == null) yield break;
+            rt.localRotation = Quaternion.identity;
+            heart.sprite = broken;
+            Haptics.Tap();
+            for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / 0.8f)
+            {
+                if (rt == null) yield break;
+                rt.localScale = Vector3.one * (1f + 0.12f * Ease.OutCubic(Mathf.Min(1f, t * 4f)));
+                rt.anchoredPosition = new Vector2(0f, -120f * t * t);
+                heart.color = new Color(1f, 1f, 1f, 1f - Mathf.Clamp01((t - 0.4f) / 0.6f));
+                yield return null;
+            }
         }
 
         /// <summary>A small "-1 heart" badge on buttons that cost a life.</summary>
@@ -3285,6 +3500,8 @@ namespace MetroSort.Game
                 ? Loc.F("Level {0}", result.LevelId + 1) : Loc.T("Continue");
             _winAdButton.gameObject.SetActive(false);
             ShowWinPromo(result.LevelId);
+            // The card's plain lower half stretches to take the promo row when there is one.
+            _winCard.sizeDelta = new Vector2(LoseCardWidth, (_winPromo.gameObject.activeSelf ? WinPromoY + 56f : WinNextY + 75f) + 165f);
             // The counter and the home button sit where the level's top bar has them.
             if (_hudCoins != null)
             {
@@ -3307,7 +3524,8 @@ namespace MetroSort.Game
         {
             _winCoins.text = "+" + Loc.Number(amount);
             float textW = _winCoins.preferredWidth;
-            _winChip.rectTransform.sizeDelta = new Vector2(Mathf.Clamp(textW + 190f, 280f, 720f), 104f);
+            // The plain pill fits the amount; the painted plaque keeps its size.
+            if (_winChip.sprite == UiPremium.Pill) _winChip.rectTransform.sizeDelta = new Vector2(Mathf.Clamp(textW + 190f, 280f, 720f), 90f);
             _winCoins.rectTransform.anchoredPosition = new Vector2(34f, 2f);
             if (_winCoinSpin != null) ((RectTransform)_winCoinSpin.transform).anchoredPosition = new Vector2(34f - textW * 0.5f - 64f, 2f);
         }
@@ -3419,7 +3637,8 @@ namespace MetroSort.Game
             for (int i = 0; i < 3; i++)
             {
                 _winStars[i].sprite = UiKit.Icon("star_off");
-                _winStars[i].color = new Color(1f, 1f, 1f, 0.55f);
+                // An empty slot reads as a dim navy star against the sunny hall.
+                _winStars[i].color = new Color(0.30f, 0.36f, 0.62f, 0.85f);
                 _winStars[i].enabled = true;
                 if (_winStarSpins[i] != null) _winStarSpins[i].gameObject.SetActive(false);
                 _winStars[i].rectTransform.localScale = Vector3.one;
@@ -3437,7 +3656,7 @@ namespace MetroSort.Game
             SetWinCoins(0);
             _winRibbon.localScale = Vector3.zero;
             _winHero.localScale = Vector3.zero;
-            StartCoroutine(Sparkles(_winStage, new Vector2(0f, WinHeroY + 80f), true));
+            StartCoroutine(Sparkles(_winCard, new Vector2(0f, _winCard.rect.height * 0.5f - WinHeroY + 60f), true));
             for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / 0.35f)
             {
                 _winHero.localScale = Vector3.one * Ease.OutBack(t);
@@ -3674,11 +3893,12 @@ namespace MetroSort.Game
             _loseTitle.text = Loc.T(reason == LoseReason.OutOfMoves ? "Out of Moves" : "Station Jammed");
             // One short line: the offers below say what can be done about it.
             _loseReason.text = Loc.T(reason == LoseReason.OutOfMoves
-                ? "The move limit ran out before everyone boarded."
+                ? "No moves left"
                 : (_app.Game.Board != null && _app.Game.Board.State.HasSchedule
-                    ? "The bench is full and no front passenger has a train."
+                    ? "No train for the passengers in front"
                     : "No passenger can reach a platform."));
             Refresh();
+            if (!GameSettings.ReducedMotion && isActiveAndEnabled) StartCoroutine(LoseIntro());
         }
 
         // ------------------------------------------------------------------ small widgets

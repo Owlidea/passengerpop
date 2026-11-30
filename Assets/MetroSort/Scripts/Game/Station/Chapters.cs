@@ -80,6 +80,16 @@ namespace MetroSort.Game
             return -1;
         }
 
+        /// <summary>
+        /// Chapters painted in the open-air style (a glass canopy over a sunny city view, from
+        /// MetroSort-Media/Gorseller/peron-arka-N.png): their concourse is sunlit marble with wooden lanes under the
+        /// canopy's shadow rather than a carpet.
+        /// </summary>
+        public static bool IsOpenAir(int chapter)
+        {
+            return chapter >= 0 && chapter < 5;
+        }
+
         public static int IndexFor(int levelId)
         {
             return Mathf.Clamp((levelId - 1) / Size, 0, Names.Length - 1);

@@ -22,8 +22,19 @@ namespace MetroSort.Game
         public static readonly Color Ink = new Color(0.36f, 0.20f, 0.08f);   // warm brown text on cream tiles
         public static readonly Color DeepBlue = new Color(0.07f, 0.20f, 0.48f);
 
-        /// <summary>Popup body: thick bevelled gold frame around a sky-blue gradient.</summary>
-        public static Sprite Panel { get { return _panel != null ? _panel : (_panel = MakePanel(160, 54f)); } }
+        /// <summary>
+        /// Popup body: the painted deep-purple card with a gold rim (Art/panel_purple, cut from the lose screen's
+        /// station frame so every popup matches it); the drawn sky-blue panel is the fallback.
+        /// </summary>
+        public static Sprite Panel
+        {
+            get
+            {
+                if (_panel != null) return _panel;
+                _panel = UiKit.Art("panel_purple");
+                return _panel != null ? _panel : (_panel = MakePanel(160, 54f));
+            }
+        }
         /// <summary>Cream card for offers and setting rows, with a soft tan rim.</summary>
         public static Sprite Tile { get { return _tile != null ? _tile : (_tile = MakeTile(120, 36f)); } }
         /// <summary>Dark glassy pill for counters (coins on the menu and HUD).</summary>
@@ -468,6 +479,41 @@ namespace MetroSort.Game
     }
 
     /// <summary>The star chest rocks a little while it waits, and eagerly once it is full.</summary>
+    /// <summary>A heartbeat: two quick swells, then a rest.</summary>
+    public sealed class Pulse : MonoBehaviour
+    {
+        public float BeatsPerSecond = 1.1f, Amount = 0.10f;
+        private float _t;
+
+        private void Update()
+        {
+            if (GameSettings.ReducedMotion) return;
+            _t += Time.unscaledDeltaTime * BeatsPerSecond;
+            float k = _t - Mathf.Floor(_t);
+            float beat = Mathf.Exp(-Mathf.Pow((k - 0.10f) / 0.05f, 2f)) + 0.6f * Mathf.Exp(-Mathf.Pow((k - 0.30f) / 0.05f, 2f));
+            transform.localScale = Vector3.one * (1f + Amount * beat);
+        }
+    }
+
+    /// <summary>Keeps a button's gold rim (a sibling just behind it) shown, sized and scaled with the button.</summary>
+    public sealed class FollowRim : MonoBehaviour
+    {
+        public RectTransform Rim;
+
+        private void OnEnable() { if (Rim != null) Rim.gameObject.SetActive(true); }
+
+        private void OnDisable() { if (Rim != null) Rim.gameObject.SetActive(false); }
+
+        private void LateUpdate()
+        {
+            if (Rim == null) return;
+            var rt = (RectTransform)transform;
+            Rim.sizeDelta = rt.sizeDelta + new Vector2(12f, 12f);
+            Rim.anchoredPosition = rt.anchoredPosition + new Vector2((rt.pivot.x - 0.5f) * 12f, (rt.pivot.y - 0.5f) * 12f);
+            Rim.localScale = rt.localScale;
+        }
+    }
+
     public sealed class ChestIdle : MonoBehaviour
     {
         public bool Ready;

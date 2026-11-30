@@ -64,10 +64,26 @@ namespace MetroSort.Tests
             yield return Shot("ui_levels");
             app.Game.StartLevel(22);
             yield return new WaitForSeconds(1.6f);
+            yield return Shot("ui_level");
             app.States.Set(AppState.LevelFailed);
             app.UI.GetType().GetMethod("ShowLose", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(app.UI, new object[] { LoseReason.Deadlock });
             yield return new WaitForSeconds(1.2f);
             yield return Shot("ui_lose");
+            // The same card with both offers, as a jam that one more platform can fix shows it.
+            System.Type ui = app.UI.GetType();
+            BindingFlags bf = BindingFlags.Instance | BindingFlags.NonPublic;
+            ((RectTransform)ui.GetField("_loseOffers", bf).GetValue(app.UI)).gameObject.SetActive(true);
+            ((Component)ui.GetField("_loseAd", bf).GetValue(app.UI)).gameObject.SetActive(true);
+            ((RectTransform)ui.GetField("_loseActions", bf).GetValue(app.UI)).anchoredPosition = new Vector2(0f, -1170f); ((RectTransform)((GameObject)ui.GetField("_loseLifeNote", bf).GetValue(app.UI)).transform).anchoredPosition = new Vector2(0f, -1275f);
+            RectTransform panel = ((UnityEngine.UI.Image)ui.GetField("_losePanel", bf).GetValue(app.UI)).rectTransform;
+            panel.anchoredPosition = Vector2.zero; panel.sizeDelta = new Vector2(960f, 1475f);
+            ui.GetMethod("ShowLose", bf).Invoke(app.UI, new object[] { LoseReason.Deadlock });
+            ((RectTransform)ui.GetField("_loseOffers", bf).GetValue(app.UI)).gameObject.SetActive(true);
+            ((Component)ui.GetField("_loseAd", bf).GetValue(app.UI)).gameObject.SetActive(true);
+            ((RectTransform)ui.GetField("_loseActions", bf).GetValue(app.UI)).anchoredPosition = new Vector2(0f, -1170f); ((RectTransform)((GameObject)ui.GetField("_loseLifeNote", bf).GetValue(app.UI)).transform).anchoredPosition = new Vector2(0f, -1275f);
+            panel.anchoredPosition = Vector2.zero; panel.sizeDelta = new Vector2(960f, 1475f);
+            yield return new WaitForSeconds(1.6f);
+            yield return Shot("ui_lose_offer");
             app.States.Set(AppState.LevelComplete);
             app.UI.GetType().GetMethod("ShowWin", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(app.UI, new object[] { new LevelResult { LevelId = 22, Stars = 2, CoinsAwarded = 16, NewStars = 2, ChestBefore = 5 } });
             yield return new WaitForSeconds(0.25f);

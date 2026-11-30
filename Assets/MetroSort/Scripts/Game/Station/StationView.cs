@@ -41,7 +41,9 @@ namespace MetroSort.Game
         // How far the framing reaches above _maxZ (in view units), and the painted wall's picture width (0 = none).
         private float _aboveTop, _wallSpan;
         // Share of the screen kept clear for the HUD at the top. A painted wall may run up to the HUD card itself.
-        private float TopMargin { get { return _wallSpan > 0f ? 0.105f : 0.15f; } }
+        // A painted wall starts under the HUD card; an open-air one under the timetable strip too, so its city
+        // view is not hidden behind it.
+        private float TopMargin { get { return _wallSpan > 0f ? (Chapters.IsOpenAir(ThemeIndex) ? 0.19f : 0.105f) : 0.15f; } }
         // Share of the screen under the booster bar; the ticket gates sit just above it.
         private const float BottomMargin = 0.125f;
         private float _fittedAspect, _shake, _fitSize, _zoom;
@@ -619,7 +621,8 @@ namespace MetroSort.Game
                 float x = (q - (maxQueues - 1) * 0.5f) * spacing;
                 _queueFront[q] = new Vector3(x, 0f, frontZ);
                 float laneLength = (maxDepth - 1) * _queueStep + 1.0f;
-                GameObject lane = Prims.Make(PrimitiveType.Cube, _env, new Vector3(x, 0.011f, frontZ - laneLength * 0.5f + 0.5f), new Vector3(0.95f, 0.02f, laneLength), Theme.Lane, "Lane");
+                Color laneColor = Chapters.IsOpenAir(ThemeIndex) ? OpenAirLane : Theme.Lane;
+                GameObject lane = Prims.Make(PrimitiveType.Cube, _env, new Vector3(x, 0.011f, frontZ - laneLength * 0.5f + 0.5f), new Vector3(0.95f, 0.02f, laneLength), laneColor, "Lane");
                 Prims.NoShadow(lane);
                 GameObject spot = Prims.Make(PrimitiveType.Cylinder, _env, new Vector3(x, 0.016f, frontZ), new Vector3(0.90f, 0.012f, 0.90f), new Color(0.97f, 0.98f, 1f), "FrontSpot");
                 Prims.NoShadow(spot);
@@ -705,7 +708,14 @@ namespace MetroSort.Game
             BuildBackWall(wallZ);
             BuildTurnstiles(maxQueues, spacing, laneEndZ - 0.40f);
 
-            BuildConcourse(maxQueues, spacing, frontZ, laneEndZ);
+            if (Chapters.IsOpenAir(ThemeIndex))
+            {
+                // Sunlit marble: no carpet, the glass canopy's lattice shadow across the concourse instead.
+                float frontTrack = trackZs[0];
+                foreach (float tz in trackZs) frontTrack = Mathf.Min(frontTrack, tz);
+                CanopyShadow(halfWidth + 4f, _minZ - 3f, frontTrack - TrenchHalf - 0.05f);
+            }
+            else BuildConcourse(maxQueues, spacing, frontZ, laneEndZ);
 
             // Decoration kept to the sides so it never hides gameplay.
             float sideX = halfWidth + 0.9f;
@@ -750,6 +760,63 @@ namespace MetroSort.Game
                 Prims.NoShadow(Prims.Make(PrimitiveType.Cube, _env, new Vector3(halfW - inset, 0.0095f, cz), new Vector3(t, 0.006f, d), gold, "Trim"));
             }
             LightPool(new Vector3(0f, 0.013f, cz + depth * 0.1f), Mathf.Max(halfW * 2.4f, depth * 1.2f), new Color(1f, 0.88f, 0.55f, 0.28f));
+        }
+
+        /// <summary>Warm wooden boards for the queue lanes of the open-air stations.</summary>
+        private static readonly Color OpenAirLane = new Color(0.55f, 0.36f, 0.22f);
+
+        private static Texture2D _canopyTexture;
+        private static Material _canopyMaterial;
+
+        /// <summary>
+        /// The glass canopy's shadow: a soft diamond lattice lying on the floor between the back of the queues and
+        /// the front track (a transparent decal over the lanes, under the passengers).
+        /// </summary>
+        private void CanopyShadow(float halfWidth, float z0, float z1)
+        {
+            if (z1 <= z0) return;
+            if (_canopyTexture == null)
+            {
+                const int N = 256;
+                _canopyTexture = new Texture2D(N, N, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, name = "CanopyShadow" };
+                var px = new Color32[N * N];
+                for (int y = 0; y < N; y++)
+                    for (int x = 0; x < N; x++)
+                    {
+                        float u = (x + 0.5f) / N, v = (y + 0.5f) / N;
+                        // Distance to the nearest line of each diagonal family (they tile, having slope one).
+                        float a = Mathf.Abs(Mathf.Repeat(u + v, 1f) - 0.5f), b = Mathf.Abs(Mathf.Repeat(u - v, 1f) - 0.5f);
+                        float da = 0.5f - a, db = 0.5f - b;
+                        // Mathf.SmoothStep interpolates between its first two arguments, so the edge is eased by hand.
+                        float ta = Mathf.Clamp01((da - 0.015f) / 0.045f), tb = Mathf.Clamp01((db - 0.015f) / 0.045f);
+                        float line = Mathf.Max(1f - ta * ta * (3f - 2f * ta), 1f - tb * tb * (3f - 2f * tb));
+                        px[y * N + x] = new Color32(255, 255, 255, (byte)(255f * line));
+                    }
+                _canopyTexture.SetPixels32(px);
+                _canopyTexture.Apply();
+            }
+            Shader shader = Shader.Find("Sprites/Default");
+            if (shader == null) return;
+            if (_canopyMaterial == null)
+                _canopyMaterial = new Material(shader) { mainTexture = _canopyTexture, color = new Color(0.40f, 0.26f, 0.12f, 0.30f), name = "CanopyShadow" };
+            GameObject quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            quad.name = "CanopyShadow";
+            Destroy(quad.GetComponent<Collider>());
+            quad.transform.SetParent(_props, false);
+            float depth = z1 - z0, width = halfWidth * 2f;
+            quad.transform.localPosition = new Vector3(0f, 0.03f, (z0 + z1) * 0.5f);
+            quad.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            quad.transform.localScale = new Vector3(width, depth, 1f);
+            var r0 = quad.GetComponent<MeshRenderer>();
+            // One lattice cell spans about three units of floor; the sprite shader ignores tiling, so the quad's
+            // own texture coordinates repeat it.
+            Mesh mesh = quad.GetComponent<MeshFilter>().mesh;
+            Vector2[] uv = mesh.uv;
+            for (int i = 0; i < uv.Length; i++) uv[i] = new Vector2(uv[i].x * width / 3f, uv[i].y * depth / 3f);
+            mesh.uv = uv;
+            r0.sharedMaterial = _canopyMaterial;
+            r0.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r0.receiveShadows = false;
         }
 
         private static Texture2D _poolTexture;
@@ -833,7 +900,9 @@ namespace MetroSort.Game
             GameObject floor = Prims.Make(PrimitiveType.Cube, _env, new Vector3(0f, -0.3f, (z0 + z1) * 0.5f), new Vector3(60f, 0.6f, z1 - z0), Theme.Floor, "Floor");
             Prims.NoShadow(floor);
             // Stone tiles (two per texture, 1.6 units each) in the chapter's floor colour, with a soft polish.
-            _texturedFloor = MaterialLibrary.Paint(floor, "tex_floor", Color.Lerp(Theme.Floor, Theme.Tile, 0.5f), new Vector4(1f / 3.2f, 1f / 3.2f, 0f, 0f), false, true);
+            // Open-air stations keep the marble's own warm cream.
+            Color floorTint = Chapters.IsOpenAir(ThemeIndex) ? new Color(0.90f, 0.83f, 0.74f) : Color.Lerp(Theme.Floor, Theme.Tile, 0.5f);
+            _texturedFloor = MaterialLibrary.Paint(floor, "tex_floor", floorTint, new Vector4(1f / 3.2f, 1f / 3.2f, 0f, 0f), false, true);
         }
 
         private bool _texturedFloor;
