@@ -87,7 +87,7 @@ namespace MetroSort.Game
         /// </summary>
         public static bool IsOpenAir(int chapter)
         {
-            return chapter >= 0 && chapter < 5;
+            return chapter >= 0 && chapter < 10;
         }
 
         public static int IndexFor(int levelId)

@@ -2652,11 +2652,34 @@ namespace MetroSort.Game
             return _mapSpots.TryGetValue(name, out found) ? found : null;
         }
 
-        /// <summary>The painted pair for a line (lower, upper), or false when there is none to use.</summary>
-        private static bool PaintedMap(int page, out Sprite lower, out Sprite upper, out List<Vector2> lowSpots, out List<Vector2> highSpots)
+        // Lines with a painted map of their own (map_<page>a/b); the others borrow one of these in turn.
+        private const int OwnMaps = 10;
+
+        // The tint a borrowed map takes on each line, so it reads as that line's place: grey-blue mist, night blue,
+        // polar white, desert sand and so on (white for none). Index = line.
+        private static readonly Color[] MapTints =
         {
-            // A line's own painted pair (map_<page>a/b) when it has one, else the shared first pair.
-            foreach (int theme in new[] { page, 1 })
+            Color.white, Color.white, Color.white, Color.white, Color.white,
+            new Color(0.86f, 0.90f, 0.96f), new Color(0.62f, 0.66f, 0.88f), new Color(1.00f, 0.95f, 0.86f), new Color(0.88f, 0.95f, 1.00f), Color.white,
+            new Color(0.90f, 1.00f, 1.00f), new Color(1.00f, 0.90f, 0.74f), new Color(0.90f, 1.00f, 0.94f), new Color(0.94f, 1.00f, 0.84f), new Color(1.00f, 0.92f, 1.00f),
+            new Color(0.88f, 0.97f, 1.00f), new Color(1.00f, 0.84f, 0.74f), new Color(0.90f, 1.00f, 0.95f), new Color(0.80f, 0.95f, 0.95f), new Color(1.00f, 0.93f, 0.76f),
+            new Color(1.00f, 0.86f, 0.86f), new Color(0.86f, 1.00f, 0.88f), new Color(0.86f, 0.90f, 1.00f), new Color(1.00f, 0.90f, 0.70f), new Color(1.00f, 0.98f, 0.92f),
+            new Color(0.86f, 0.92f, 1.00f), new Color(1.00f, 0.95f, 0.85f), new Color(1.00f, 0.92f, 0.90f), new Color(1.00f, 0.90f, 0.80f), new Color(0.80f, 0.82f, 0.95f),
+            new Color(0.95f, 1.00f, 0.95f), new Color(1.00f, 1.00f, 0.90f), new Color(1.00f, 0.85f, 0.70f), new Color(0.88f, 0.93f, 1.00f), new Color(1.00f, 0.90f, 0.97f)
+        };
+
+        /// <summary>
+        /// The painted pair for a line (lower, upper), or false when there is none to use. A line without its own
+        /// pair borrows one of the first lines' in turn, mirrored every other round and tinted to its theme, so two
+        /// lines in a row never look the same.
+        /// </summary>
+        private static bool PaintedMap(int page, out Sprite lower, out Sprite upper, out List<Vector2> lowSpots, out List<Vector2> highSpots,
+            out bool mirror, out Color tint)
+        {
+            bool own = UiKit.Art("map_" + page + "a") != null;
+            mirror = !own && (page / OwnMaps) % 2 == 1;
+            tint = own ? Color.white : MapTints[Mathf.Clamp(page, 0, MapTints.Length - 1)];
+            foreach (int theme in new[] { own ? page : page % OwnMaps, 1 })
             {
                 lower = UiKit.Art("map_" + theme + "a");
                 upper = UiKit.Art("map_" + theme + "b");
@@ -2670,8 +2693,10 @@ namespace MetroSort.Game
         }
 
         /// <summary>Stations on a painted map: the number sits on the painted platform itself.</summary>
-        private RectTransform PaintedStations(int first, int last, Sprite lower, Sprite upper, List<Vector2> lowSpots, List<Vector2> highSpots)
+        private RectTransform PaintedStations(int first, int last, Sprite lower, Sprite upper, List<Vector2> lowSpots, List<Vector2> highSpots,
+            bool mirror, Color tint)
         {
+            float flip = mirror ? -1f : 1f;
             GameServices s = _app.Services;
             Canvas.ForceUpdateCanvases();
             float width = ((RectTransform)_levelsScroll.viewport).rect.width;
@@ -2683,14 +2708,14 @@ namespace MetroSort.Game
             // them: the lower picture is repeated, mirrored, below the map and the upper one above it.
             float pad = MapBottomPad, upperY = pad + imgH - overlap, upperH = upper.rect.height * scale;
             _levelsGrid.sizeDelta = new Vector2(0f, upperY + upperH + MapTopPad);
-            Image under = UiKit.MakeImage(_levelsGrid, "MapUnder", lower, Color.white);
-            UiKit.Place(under.rectTransform, 0.5f, 0f, 0f, pad, width, imgH).localScale = new Vector3(1f, -1f, 1f);
-            Image over = UiKit.MakeImage(_levelsGrid, "MapOver", upper, Color.white);
-            UiKit.Place(over.rectTransform, 0.5f, 0f, 0f, upperY + upperH * 2f, width, upperH).localScale = new Vector3(1f, -1f, 1f);
-            Image low = UiKit.MakeImage(_levelsGrid, "MapLower", lower, Color.white);
-            UiKit.Place(low.rectTransform, 0.5f, 0f, 0f, pad, width, imgH);
-            Image high = UiKit.MakeImage(_levelsGrid, "MapUpper", upper, Color.white);
-            UiKit.Place(high.rectTransform, 0.5f, 0f, 0f, upperY, width, upperH);
+            Image under = UiKit.MakeImage(_levelsGrid, "MapUnder", lower, tint);
+            UiKit.Place(under.rectTransform, 0.5f, 0f, 0f, pad, width, imgH).localScale = new Vector3(flip, -1f, 1f);
+            Image over = UiKit.MakeImage(_levelsGrid, "MapOver", upper, tint);
+            UiKit.Place(over.rectTransform, 0.5f, 0f, 0f, upperY + upperH * 2f, width, upperH).localScale = new Vector3(flip, -1f, 1f);
+            Image low = UiKit.MakeImage(_levelsGrid, "MapLower", lower, tint);
+            UiKit.Place(low.rectTransform, 0.5f, 0f, 0f, pad, width, imgH).localScale = new Vector3(flip, 1f, 1f);
+            Image high = UiKit.MakeImage(_levelsGrid, "MapUpper", upper, tint);
+            UiKit.Place(high.rectTransform, 0.5f, 0f, 0f, upperY, width, upperH).localScale = new Vector3(flip, 1f, 1f);
             int current = _app.CurrentLevelId;
             RectTransform here = null;
             float disc = 84f * scale;
@@ -2703,7 +2728,7 @@ namespace MetroSort.Game
                 Vector2 px = index < lowSpots.Count ? lowSpots[index] : highSpots[index - lowSpots.Count];
                 Sprite art = index < lowSpots.Count ? lower : upper;
                 float baseY = index < lowSpots.Count ? pad : upperY;
-                var at = new Vector2((px.x - art.rect.width * 0.5f) * scale, baseY + (art.rect.height - px.y) * scale);
+                var at = new Vector2(flip * (px.x - art.rect.width * 0.5f) * scale, baseY + (art.rect.height - px.y) * scale);
                 bool unlocked = s.Progression.IsUnlocked(id);
                 bool isHere = id == current;
                 int tier = s.Levels.Get(id).Tier;
@@ -2764,8 +2789,10 @@ namespace MetroSort.Game
             FitLevelsToScreen();
             Sprite lowerArt, upperArt;
             List<Vector2> lowSpots, highSpots;
-            bool painted = PaintedMap(_levelsPage, out lowerArt, out upperArt, out lowSpots, out highSpots);
-            RectTransform here = painted ? PaintedStations(first, last, lowerArt, upperArt, lowSpots, highSpots) : null;
+            bool mapMirror;
+            Color mapTint;
+            bool painted = PaintedMap(_levelsPage, out lowerArt, out upperArt, out lowSpots, out highSpots, out mapMirror, out mapTint);
+            RectTransform here = painted ? PaintedStations(first, last, lowerArt, upperArt, lowSpots, highSpots, mapMirror, mapTint) : null;
             if (!painted) _levelsGrid.sizeDelta = new Vector2(0f, MapFoot * 2f + (last - first) * MapStep + 120f);
 
             // Track first, under the stations: dots along the path, in the line's colour where it is open.
