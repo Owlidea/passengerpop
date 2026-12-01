@@ -971,36 +971,18 @@ namespace MetroSort.Game
             _settings = UiPremium.Modal(_root, "Settings", "Settings", 940f, 1180f, () => { _app.Audio.Play(Sfx.Click); CloseSettings(); }, out body);
             SaveData data = _app.Services.Save.Data;
 
-            // Language: every language as its own button, the current one in green (no second list to open).
+            // Language: only the current one, with its flag; tapping it opens the list of every language.
             Text langHead = UiPremium.Heading(body, "Language", 42, Color.white, UiPremium.DeepBlue);
             UiKit.Place(langHead.rectTransform, 0f, 1f, 24f, -6f, 600f, 56f);
             langHead.alignment = TextAnchor.MiddleLeft;
-            string[] languages = Loc.Languages;
-            const float LangW = 270f, LangH = 86f;
-            for (int i = 0; i < languages.Length; i++)
-            {
-                string language = languages[i];
-                bool current = language == Loc.Language;
-                int row = i / 3, col = i % 3;
-                int inRow = Mathf.Min(3, languages.Length - row * 3);
-                float x = (col - (inRow - 1) * 0.5f) * (LangW + 18f);
-                Button b = Btn(body, "", current ? UiPremium.Green : UiPremium.Blue, () => PickLanguage(language), LangW, LangH, 34);
-                ArtButton(b, current ? "btn_green" : "btn_blue");
-                UiKit.Place((RectTransform)b.transform, 0.5f, 1f, x, -76f - row * (LangH + 16f), LangW, LangH);
-                // Set after creation: labels made through UiKit are translated, a language's own name must not be.
-                UiKit.LabelOf(b).text = Loc.NativeName(language);
-                // The country's round flag (Art/flag_<code>, from MetroSort-Media/Gorseller/Bayraklar) before the name.
-                Sprite flag = UiKit.Art("flag_" + language);
-                if (flag != null)
-                {
-                    Image f = UiKit.MakeImage(b.transform, "Flag", flag, Color.white);
-                    f.preserveAspect = true;
-                    UiKit.Place(f.rectTransform, 0f, 0.5f, 12f, 3f, LangH - 18f, LangH - 18f);
-                    UiKit.Stretch(UiKit.LabelOf(b).rectTransform, LangH - 2f, 10f, 14f, 6f);
-                    UiKit.OneLine(UiKit.LabelOf(b), 32, 18);
-                }
-            }
-            float y = -76f - ((languages.Length + 2) / 3) * (LangH + 16f) - 20f;
+            const float LangW = 560f, LangH = 100f;
+            Button langButton = Btn(body, "", UiPremium.Blue, OpenLanguages, LangW, LangH, 40);
+            UiKit.Place((RectTransform)langButton.transform, 0.5f, 1f, 0f, -76f, LangW, LangH);
+            LanguageButton(langButton, Loc.Language, "btn_blue", LangH);
+            // A small down arrow on the right says the list opens from here.
+            Text arrow = UiPremium.Heading(langButton.transform, "\u25BC", 34, Color.white, UiPremium.DeepBlue);
+            UiKit.Place(arrow.rectTransform, 1f, 0.5f, -44f, 4f, 60f, 60f);
+            float y = -76f - LangH - 36f;
 
             // Big round toggles, as in the studio's other games: sound, music, vibration (Android) and assisted taps.
             var toggles = new List<KeyValuePair<string, Action>>
@@ -1111,9 +1093,27 @@ namespace MetroSort.Game
                 bool current = language == Loc.Language;
                 Button b = Btn(body, "", current ? UiPremium.Green : UiPremium.Blue, () => PickLanguage(language), 560f, 104f, 44);
                 UiKit.Place((RectTransform)b.transform, 0.5f, 1f, 0f, -6f - i * 124f, 560f, 104f);
-                // Set after creation: labels made through UiKit are translated, a language's own name must not be.
-                UiKit.LabelOf(b).text = Loc.NativeName(language);
+                LanguageButton(b, language, current ? "btn_green" : "btn_blue", 104f);
             }
+        }
+
+        /// <summary>
+        /// A language button: the painted face, the country's round flag (Art/flag_<code>, from
+        /// MetroSort-Media/Gorseller/Bayraklar) on the left and the language's name in itself.
+        /// </summary>
+        private static void LanguageButton(Button b, string language, string art, float h)
+        {
+            ArtButton(b, art);
+            // Set after creation: labels made through UiKit are translated, a language's own name must not be.
+            Text label = UiKit.LabelOf(b);
+            label.text = Loc.NativeName(language);
+            Sprite flag = UiKit.Art("flag_" + language);
+            if (flag == null) return;
+            Image f = UiKit.MakeImage(b.transform, "Flag", flag, Color.white);
+            f.preserveAspect = true;
+            UiKit.Place(f.rectTransform, 0f, 0.5f, 22f, 3f, h - 20f, h - 20f);
+            UiKit.Stretch(label.rectTransform, h + 10f, 10f, h * 0.5f, 6f);
+            UiKit.OneLine(label, 40, 22);
         }
 
         // One card at a time: the taller settings card would show its ribbon above the language list.
