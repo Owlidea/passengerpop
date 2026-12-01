@@ -971,18 +971,16 @@ namespace MetroSort.Game
             _settings = UiPremium.Modal(_root, "Settings", "Settings", 940f, 1180f, () => { _app.Audio.Play(Sfx.Click); CloseSettings(); }, out body);
             SaveData data = _app.Services.Save.Data;
 
-            // Language: only the current one, with its flag; tapping it opens the list of every language.
-            Text langHead = UiPremium.Heading(body, "Language", 42, Color.white, UiPremium.DeepBlue);
-            UiKit.Place(langHead.rectTransform, 0f, 1f, 24f, -6f, 600f, 56f);
-            langHead.alignment = TextAnchor.MiddleLeft;
+            // Language: only the current one, with its flag (no heading: the flag says what it is); tapping it
+            // opens the list of every language.
             const float LangW = 560f, LangH = 100f;
             Button langButton = Btn(body, "", UiPremium.Blue, OpenLanguages, LangW, LangH, 40);
-            UiKit.Place((RectTransform)langButton.transform, 0.5f, 1f, 0f, -76f, LangW, LangH);
+            UiKit.Place((RectTransform)langButton.transform, 0.5f, 1f, 0f, -20f, LangW, LangH);
             LanguageButton(langButton, Loc.Language, "btn_blue", LangH);
             // A small down arrow on the right says the list opens from here.
             Text arrow = UiPremium.Heading(langButton.transform, "\u25BC", 34, Color.white, UiPremium.DeepBlue);
             UiKit.Place(arrow.rectTransform, 1f, 0.5f, -44f, 4f, 60f, 60f);
-            float y = -76f - LangH - 36f;
+            float y = -20f - LangH - 36f;
 
             // Big round toggles, as in the studio's other games: sound, music, vibration (Android) and assisted taps.
             var toggles = new List<KeyValuePair<string, Action>>
