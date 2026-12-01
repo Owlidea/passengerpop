@@ -55,6 +55,16 @@ namespace MetroSort.Tests
             yield return null; yield return null;
             yield return new WaitForSeconds(0.5f);
             yield return Shot("ui_menu");
+            Call(app.UI, "OpenShop");
+            yield return new WaitForSeconds(0.8f);
+            yield return Shot("ui_shop");
+            ((GameObject)app.UI.GetType().GetField("_shop", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(app.UI)).SetActive(false);
+            app.Services.Save.Data.Lives = 2;
+            Call(app.UI, "OpenNoLives");
+            yield return new WaitForSeconds(0.8f);
+            yield return Shot("ui_lives");
+            ((GameObject)app.UI.GetType().GetField("_noLives", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(app.UI)).SetActive(false);
+            app.Services.Save.Data.Lives = 5;
             app.UI.GetType().GetMethod("OpenSettings").Invoke(app.UI, new object[] { false });
             yield return new WaitForSeconds(0.6f);
             yield return Shot("ui_settings");

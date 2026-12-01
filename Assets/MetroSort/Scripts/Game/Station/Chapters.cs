@@ -66,8 +66,8 @@ namespace MetroSort.Game
         };
 
         /// <summary>
-        /// Which station painting a chapter uses: Resources/Textures/wall_N for the 3D back wall and
-        /// Resources/Art/chapter_N for its banner on the level map. Every line has one; -1 only beyond the last.
+        /// Which station painting a chapter uses: Resources/Textures/wall_N for the 3D back wall. Every line
+        /// has one; -1 only beyond the last.
         /// Numbering follows the order the paintings were made: lines 0-4, then Crimson to Uptown (20-29) as
         /// 5-14, then Misty to Golden (5-19) as 15-29 and the season lines (30-34) as themselves.
         /// </summary>
